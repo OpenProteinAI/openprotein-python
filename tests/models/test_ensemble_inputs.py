@@ -1,13 +1,20 @@
 import re
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import gemmi
 import numpy as np
 import pytest
 
+from openprotein.data.prompts.prompts import Prompt as StoredPrompt
+from openprotein.fold.future import FoldResultFuture
+from openprotein.jobs.futures import StructurePredictionFuture
 from openprotein.models.ensemble import _inputs as _ensemble_inputs
 from openprotein.molecules import Complex, Protein, Structure
+from openprotein.prompt import Prompt
 
+PROMPT_ID = "5b2d8e4a-1c7f-4a3e-9d6b-2e8f0a1c3b5d"
+JOB_ID = "7c1e9a2b-3d4f-4b6a-8e0c-1f2a3b4c5d6e"
 DATA = Path(__file__).parents[1] / "data"
 FIELD = "inputs[0].reference_structure"
 
@@ -101,11 +108,31 @@ def test_reference_requires_coordinates():
         _flow(Protein(sequence="MKT"), "MKT")
 
 
+def test_gibbs_preserves_multichain_declared_sequences(ensemble_reference):
+    path = DATA / "boltzgen_entity_one_letter_missing_residues.cif"
+    gapped = Complex.from_filepath(path, verbose=False).get_proteins()["B"]
+    reference = Complex({"A": ensemble_reference, "B": gapped})
+    parsed = Structure.from_string(
+        _ensemble_inputs.gibbs_structure(reference, FIELD), format="cif", verbose=False
+    )[0]
+    assert len(parsed.get_proteins()["B"]) == len(gapped)
+    assert parsed.get_proteins()["B"].get_structure_mask().sum() == (
+        gapped.get_structure_mask().sum()
+    )
+
+
 @pytest.mark.parametrize("filename", ["1A3N.cif", "1MSW.cif"])
 def test_flow_rejects_present_nonprotein_chains(filename):
     reference = Structure.from_filepath(DATA / filename, verbose=False)
     with pytest.raises(ValueError, match="non-protein"):
         _flow(reference, "MKT")
+
+
+@pytest.mark.parametrize("filename", ["1A3N.cif", "1MSW.cif"])
+def test_gibbs_rejects_present_nonprotein_chains(filename):
+    reference = Structure.from_filepath(DATA / filename, verbose=False)
+    with pytest.raises(ValueError, match="non-protein"):
+        _ensemble_inputs.gibbs_structure(reference, FIELD)
 
 
 def test_flow_without_references_sends_none():
@@ -166,12 +193,69 @@ def test_a_protein_with_only_plddt_has_no_coordinates():
     assert protein.has_structure
     with pytest.raises(ValueError, match="coordinates"):
         _flow(protein, "MKT")
+    with pytest.raises(ValueError, match="coordinates"):
+        _ensemble_inputs.gibbs_structure(protein, FIELD)
 
 
 def test_references_use_the_first_complex_of_a_structure(ensemble_reference):
     shorter = ensemble_reference[:50]
     structure = Structure([Complex({"A": ensemble_reference}), Complex({"A": shorter})])
     assert _residues(_flow(structure, ensemble_reference)) == len(ensemble_reference)
+    parsed = Structure.from_string(
+        _ensemble_inputs.gibbs_structure(structure, FIELD), format="cif", verbose=False
+    )
+    assert len(parsed[0].get_proteins()["A"]) == len(ensemble_reference)
+
+
+@pytest.mark.parametrize("format", ["pdb", "cif"])
+def test_gibbs_sends_structure_text_unchanged(ensemble_reference, format):
+    text = Complex({"A": ensemble_reference}).to_string(format=format)
+    assert _ensemble_inputs.gibbs_reference(text, FIELD) == {"structure_file": text}
+
+
+def test_gibbs_decodes_structure_bytes(ensemble_reference):
+    text = Complex({"A": ensemble_reference}).to_string(format="cif")
+    assert _ensemble_inputs.gibbs_structure(text.encode(), FIELD) == text
+
+
+def test_gibbs_rejects_empty_structure_text():
+    with pytest.raises(ValueError, match=r"reference_structure is empty"):
+        _ensemble_inputs.gibbs_reference(" ", FIELD)
+
+
+def test_gibbs_rejects_nonprotein_constraints():
+    constraint = Structure.from_filepath(DATA / "1A3N.cif", verbose=False)
+    with pytest.raises(ValueError, match=r"constraint contains non-protein"):
+        _ensemble_inputs.gibbs_structure(constraint, "inputs[0].constraint")
+
+
+def test_gibbs_job_id_text_names_a_prediction():
+    assert _ensemble_inputs.gibbs_reference(JOB_ID, FIELD) == {"job_id": JOB_ID}
+
+
+@pytest.mark.parametrize("future_type", [StructurePredictionFuture, FoldResultFuture])
+def test_gibbs_prediction_future_names_its_job_without_reading_it(future_type):
+    future = MagicMock(spec=future_type)
+    future.id = JOB_ID
+    assert _ensemble_inputs.gibbs_reference(future, FIELD) == {"job_id": JOB_ID}
+    assert future.method_calls == []
+
+
+def test_gibbs_rejects_other_references():
+    with pytest.raises(TypeError, match="must be structure text"):
+        _ensemble_inputs.gibbs_reference(MagicMock(spec=StoredPrompt), FIELD)
+
+
+@pytest.mark.parametrize("prompt_type", [Prompt, StoredPrompt])
+def test_gibbs_prompt_objects_become_their_id(prompt_type):
+    prompt = MagicMock(spec=prompt_type)
+    prompt.id = PROMPT_ID
+    assert _ensemble_inputs.prompt_id(prompt, "inputs[0].prompt") == PROMPT_ID
+
+
+def test_gibbs_rejects_unsupported_prompts():
+    with pytest.raises(TypeError, match=r"inputs\[0\]\.prompt must be a Prompt"):
+        _ensemble_inputs.prompt_id(42, "inputs[0].prompt")
 
 
 def test_references_leave_caller_molecules_unchanged(ensemble_reference):
@@ -179,6 +263,18 @@ def test_references_leave_caller_molecules_unchanged(ensemble_reference):
     coordinates = ensemble_reference.coordinates.copy()
 
     _flow(ensemble_reference, ensemble_reference)
+    _ensemble_inputs.gibbs_structure(ensemble_reference, FIELD)
 
     assert ensemble_reference.to_string(format="pdb") == pdb
     np.testing.assert_array_equal(ensemble_reference.coordinates, coordinates)
+
+
+@pytest.mark.parametrize("value", [JOB_ID.upper(), JOB_ID.upper().encode()])
+def test_gibbs_job_id_in_any_case_or_bytes_is_sent_lower_cased(value):
+    assert _ensemble_inputs.gibbs_reference(value, FIELD) == {"job_id": JOB_ID}
+
+
+@pytest.mark.parametrize("value", [JOB_ID, JOB_ID.upper(), JOB_ID.encode()])
+def test_gibbs_constraint_takes_structure_text_not_a_job_id(value):
+    with pytest.raises(ValueError, match="structure text, not a job id"):
+        _ensemble_inputs.gibbs_structure(value, "inputs[0].constraint")

@@ -4,6 +4,7 @@ from .alphaflow import AlphaFlow, AlphaFlowInput
 from .base import StructureEnsemblePredictionModel
 from .bioemu import BioEmu, BioEmuInput
 from .esmflow import ESMFlow, ESMFlowInput
+from .gibbs import Gibbs, GibbsInput
 
 __all__ = [
     "AlphaFlow",
@@ -12,5 +13,7 @@ __all__ = [
     "BioEmuInput",
     "ESMFlow",
     "ESMFlowInput",
+    "Gibbs",
+    "GibbsInput",
     "StructureEnsemblePredictionModel",
 ]

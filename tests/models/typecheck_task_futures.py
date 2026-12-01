@@ -41,6 +41,7 @@ from openprotein.models import (
     ESMFlow,
     ESMFold,
     ESMFold2,
+    Gibbs,
     GPModel,
     MiniFold,
     Model,
@@ -222,6 +223,7 @@ def structure_model_types(
     bioemu: BioEmu,
     alphaflow: AlphaFlow,
     esmflow: ESMFlow,
+    gibbs: Gibbs,
     generative: StructureGenerativeModel,
 ) -> None:
     assert_type(
@@ -232,6 +234,10 @@ def structure_model_types(
         StructurePredictionFuture,
     )
     assert_type(esmflow.sample([esmflow.Input("MKT")]), StructurePredictionFuture)
+    assert_type(
+        gibbs.sample([gibbs.Input("reference", prompt="prompt-id")]),
+        StructurePredictionFuture,
+    )
     assert_type(generative.generate(), StructureDesignFuture)
 
 

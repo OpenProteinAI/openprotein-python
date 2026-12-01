@@ -12,6 +12,7 @@ from openprotein.models import (
     AlphaFlowInput,
     BioEmuInput,
     ESMFlowInput,
+    GibbsInput,
     ModelsAPI,
 )
 from openprotein.molecules import Complex, Protein, Structure
@@ -23,6 +24,7 @@ IDS = (
     "alphaflow-md-distilled-v1",
     "esmflow-md-base-v1",
     "esmflow-md-distilled-v1",
+    "gibbs",
 )
 MSA_ID = "3f1c2a7e-9b4d-4e2a-8c1f-0d5e6a7b8c9d"
 PROMPT_ID = "5b2d8e4a-1c7f-4a3e-9d6b-2e8f0a1c3b5d"
@@ -57,6 +59,9 @@ def _shifts(value: object, reference: Protein) -> list[float]:
 
 def _submit(models, model_id, reference):
     handle = models.get_model(model_id)
+    if model_id == "gibbs":
+        entry = GibbsInput(reference, prompt=PROMPT_ID)
+        return handle.sample([entry, entry], num_samples=2)
     sequence = reference.sequence
     if model_id == "bioemu-v1-1":
         entry = BioEmuInput(sequence, msa=MSA_ID)
@@ -96,7 +101,7 @@ def test_ensemble_results_preserve_positions_and_conformations(
             else job_type
         ),
         "model_id": model_id,
-        "args": {"random_seed": 7},
+        "args": {} if model_id == "gibbs" else {"random_seed": 7},
     }
     route = f"v1/models/{model_id}/batch/structures"
     models_session.post_routes[route] = payload

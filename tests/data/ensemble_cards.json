@@ -63,5 +63,19 @@
   "variant": "distilled",
   "base": false,
   "max_sequence_length": 600
+ },
+ "gibbs": {
+  "input_types": [
+   "protein"
+  ],
+  "multichain": true,
+  "tags": [
+   "structure",
+   "ensemble",
+   "openprotein"
+  ],
+  "variant": null,
+  "base": true,
+  "max_sequence_length": 1500
  }
 }
