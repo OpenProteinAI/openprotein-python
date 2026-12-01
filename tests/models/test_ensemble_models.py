@@ -11,6 +11,8 @@ from openprotein.models import (
     AlphaFlow,
     AlphaFlowInput,
     BioEmu,
+    BioEmu2,
+    BioEmu2Input,
     BioEmuInput,
     ESMFlow,
     ESMFlowInput,
@@ -30,6 +32,7 @@ HANDLES = {
     "esmflow-md-base-v1": ESMFlow,
     "esmflow-md-distilled-v1": ESMFlow,
     "gibbs": Gibbs,
+    "bioemu2": BioEmu2,
 }
 IDS = tuple(HANDLES)
 FLOW_IDS = IDS[1:5]
@@ -61,6 +64,15 @@ CARD_DEFAULTS = {
         "random_seed": None,
     },
     Gibbs: {"num_samples": 1, "temperature": 300, "random_seed": None},
+    BioEmu2: {
+        "n_samples": 1,
+        "mode": "equilibrium",
+        "num_steps": 200,
+        "step_scale": None,
+        "constraints": None,
+        "allow_msa_seed_mismatch": False,
+        "random_seed": None,
+    },
 }
 
 
@@ -75,6 +87,8 @@ def _input(model_id: str, sequence: str = "MKT", reference: Any = None) -> Any:
         return AlphaFlowInput(sequence, msa=MSA_ID, reference_structure=reference)
     if model_id.startswith("esmflow-"):
         return ESMFlowInput(sequence, reference_structure=reference)
+    if model_id == "bioemu2":
+        return BioEmu2Input(sequence, msa=MSA_ID)
     return GibbsInput(JOB_ID, prompt=PROMPT_ID)
 
 
@@ -99,6 +113,7 @@ def test_ensemble_handles_are_not_structure_prediction_handles(handle):
         (AlphaFlow, AlphaFlowInput),
         (ESMFlow, ESMFlowInput),
         (Gibbs, GibbsInput),
+        (BioEmu2, BioEmu2Input),
     ],
 )
 def test_each_handle_names_its_input_type(handle, input_type):
@@ -271,6 +286,38 @@ def test_gibbs_requires_a_prompt(models_session):
     models_session.session.post.assert_not_called()
 
 
+def test_bioemu2_sends_one_protein_per_input_and_its_controls(models_session):
+    ModelsAPI(models_session.session).bioemu2.sample(
+        [
+            BioEmu2Input("MKT", msa=MSA_ID),
+            BioEmu2Input(b"ACDE", msa=Protein.single_sequence_mode),
+            BioEmu2Input(Protein(sequence="GG"), msa=None),
+        ],
+        n_samples=5,
+        mode="structure",
+        num_steps=50,
+        step_scale=1.2,
+        constraints=[{"contact": {"token1": ["A", 1], "token2": ["A", 2]}}],
+        allow_msa_seed_mismatch=True,
+        random_seed=3,
+    )
+    path, body = models_session.submitted
+    assert path == "v1/models/bioemu2/batch/structures"
+    assert body == {
+        "complexes": [
+            [{"protein": {"id": "A", "sequence": sequence, "msa_id": msa}}]
+            for sequence, msa in (("MKT", MSA_ID), ("ACDE", None), ("GG", None))
+        ],
+        "n_samples": 5,
+        "mode": "structure",
+        "num_steps": 50,
+        "step_scale": 1.2,
+        "constraints": [{"contact": {"token1": ["A", 1], "token2": ["A", 2]}}],
+        "allow_msa_seed_mismatch": True,
+        "random_seed": 3,
+    }
+
+
 @pytest.mark.parametrize("seed", [0, 7])
 def test_explicit_seed_value_is_sent(models_session, seed):
     ModelsAPI(models_session.session).bioemu_v1_1.sample(
@@ -294,6 +341,7 @@ def test_a_none_seed_is_not_sent(models_session):
         ("esmflow-md-base-v1", "tmax", 0),
         ("esmflow-md-distilled-v1", "num_samples", 251),
         ("gibbs", "temperature", 0),
+        ("bioemu2", "mode", "unsteered"),
     ],
 )
 def test_out_of_range_controls_fail_the_card_schema(

@@ -9,6 +9,8 @@ from openprotein.models import (
     AlphaFlow,
     AlphaFlowInput,
     BioEmu,
+    BioEmu2,
+    BioEmu2Input,
     BioEmuInput,
     ESMFlow,
     ESMFlowInput,
@@ -26,6 +28,7 @@ def accessor_types(models: ModelsAPI) -> None:
     assert_type(models.esmfold, ESMFold)
     assert_type(models.bioemu_v1_1, BioEmu)
     assert_type(models.bioemu, BioEmu)
+    assert_type(models.bioemu2, BioEmu2)
     assert_type(models.alphaflow, AlphaFlow)
     assert_type(models.esmflow, ESMFlow)
     assert_type(models.alphaflow_md_base_v1, AlphaFlow)
@@ -36,9 +39,14 @@ def accessor_types(models: ModelsAPI) -> None:
 
 
 def input_types(
-    bioemu: BioEmu, alphaflow: AlphaFlow, esmflow: ESMFlow, gibbs: Gibbs
+    bioemu: BioEmu,
+    bioemu2: BioEmu2,
+    alphaflow: AlphaFlow,
+    esmflow: ESMFlow,
+    gibbs: Gibbs,
 ) -> None:
     assert_type(bioemu.Input, type[BioEmuInput])
+    assert_type(bioemu2.Input, type[BioEmu2Input])
     assert_type(alphaflow.Input, type[AlphaFlowInput])
     assert_type(esmflow.Input, type[ESMFlowInput])
     assert_type(gibbs.Input, type[GibbsInput])

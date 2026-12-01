@@ -10160,6 +10160,493 @@
     ],
     "type": "object"
    }
+  },
+  "bioemu2/batch/structures": {
+   "outputs": [
+    "structures",
+    "physicality"
+   ],
+   "params": {
+    "$defs": {
+     "Bond": {
+      "additionalProperties": false,
+      "properties": {
+       "atom1": {
+        "description": "[chain_id, residue_index, atom_name]; ligands use residue 1.",
+        "items": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "integer"
+          }
+         ]
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+       },
+       "atom2": {
+        "description": "[chain_id, residue_index, atom_name]; ligands use residue 1.",
+        "items": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "integer"
+          }
+         ]
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+       }
+      },
+      "required": [
+       "atom1",
+       "atom2"
+      ],
+      "type": "object"
+     },
+     "BondConstraint": {
+      "additionalProperties": false,
+      "description": "A covalent bond between two atoms, beyond the standard polymer links.",
+      "properties": {
+       "bond": {
+        "$ref": "#/$defs/Bond"
+       }
+      },
+      "required": [
+       "bond"
+      ],
+      "type": "object"
+     },
+     "Chain": {
+      "additionalProperties": false,
+      "description": "One entity of a complex, a protein, DNA, RNA or ligand.",
+      "properties": {
+       "protein": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/Protein"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "ligand": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/Ligand"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "dna": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/DNA"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "rna": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/RNA"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       }
+      },
+      "type": "object"
+     },
+     "Contact": {
+      "additionalProperties": false,
+      "properties": {
+       "token1": {
+        "description": "[chain_id, residue_index] for a residue, [chain_id, atom_name] for a ligand atom, or [chain_id, residue_index, atom_name] for an atom of a modified residue or a standard residue's CA or C1'. Residue indices are 1-based.",
+        "items": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "integer"
+          }
+         ]
+        },
+        "maxItems": 3,
+        "minItems": 2,
+        "type": "array"
+       },
+       "token2": {
+        "description": "[chain_id, residue_index] for a residue, [chain_id, atom_name] for a ligand atom, or [chain_id, residue_index, atom_name] for an atom of a modified residue or a standard residue's CA or C1'. Residue indices are 1-based.",
+        "items": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "integer"
+          }
+         ]
+        },
+        "maxItems": 3,
+        "minItems": 2,
+        "type": "array"
+       },
+       "max_distance": {
+        "default": 6.0,
+        "description": "The largest distance between the two tokens, in angstroms.",
+        "maximum": 20.0,
+        "minimum": 4.0,
+        "type": "number"
+       }
+      },
+      "required": [
+       "token1",
+       "token2"
+      ],
+      "type": "object"
+     },
+     "ContactConstraint": {
+      "additionalProperties": false,
+      "description": "Two tokens held within ``max_distance`` of each other.",
+      "properties": {
+       "contact": {
+        "$ref": "#/$defs/Contact"
+       }
+      },
+      "required": [
+       "contact"
+      ],
+      "type": "object"
+     },
+     "DNA": {
+      "additionalProperties": false,
+      "description": "DNA chain, with optional residue modifications.",
+      "properties": {
+       "id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        ],
+        "description": "Unique chain identifier(s); a list for identical chains."
+       },
+       "sequence": {
+        "type": "string"
+       },
+       "modifications": {
+        "anyOf": [
+         {
+          "items": {
+           "$ref": "#/$defs/Modification"
+          },
+          "type": "array"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "id",
+       "sequence"
+      ],
+      "type": "object"
+     },
+     "Ligand": {
+      "additionalProperties": false,
+      "description": "Small-molecule ligand, given as exactly one of SMILES or CCD code.",
+      "properties": {
+       "id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        ],
+        "description": "Unique chain identifier(s); a list for identical chains."
+       },
+       "smiles": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "ccd": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "id"
+      ],
+      "type": "object"
+     },
+     "Modification": {
+      "additionalProperties": false,
+      "description": "A polymer residue replaced by a CCD component.",
+      "properties": {
+       "position": {
+        "description": "1-based residue position.",
+        "minimum": 1,
+        "type": "integer"
+       },
+       "ccd": {
+        "description": "CCD code of the modified residue, such as TPO.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "position",
+       "ccd"
+      ],
+      "type": "object"
+     },
+     "Protein": {
+      "additionalProperties": false,
+      "description": "Protein chain, with an optional MSA and residue modifications.",
+      "properties": {
+       "id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        ],
+        "description": "Unique chain identifier(s); a list for identical chains."
+       },
+       "sequence": {
+        "type": "string"
+       },
+       "msa_id": {
+        "anyOf": [
+         {
+          "format": "uuid",
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "modifications": {
+        "anyOf": [
+         {
+          "items": {
+           "$ref": "#/$defs/Modification"
+          },
+          "type": "array"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "id",
+       "sequence"
+      ],
+      "type": "object"
+     },
+     "RNA": {
+      "additionalProperties": false,
+      "description": "RNA chain, with optional residue modifications. BioEmu2 aligns proteins\nonly, so ``msa_id`` is refused.",
+      "properties": {
+       "id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        ],
+        "description": "Unique chain identifier(s); a list for identical chains."
+       },
+       "sequence": {
+        "type": "string"
+       },
+       "msa_id": {
+        "anyOf": [
+         {
+          "format": "uuid",
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "modifications": {
+        "anyOf": [
+         {
+          "items": {
+           "$ref": "#/$defs/Modification"
+          },
+          "type": "array"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "id",
+       "sequence"
+      ],
+      "type": "object"
+     }
+    },
+    "additionalProperties": false,
+    "description": "Complexes to sample and the sampling knobs.",
+    "properties": {
+     "complexes": {
+      "description": "Complexes to sample. Each complex is a list of protein, DNA, RNA and ligand chains. Give every protein in a complex the MSA searched for it, or none for single-sequence mode.",
+      "items": {
+       "items": {
+        "$ref": "#/$defs/Chain"
+       },
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "mode": {
+      "default": "equilibrium",
+      "description": "structure predicts a single folded structure; equilibrium samples the approximate equilibrium ensemble.",
+      "enum": [
+       "structure",
+       "equilibrium"
+      ],
+      "type": "string"
+     },
+     "n_samples": {
+      "default": 1,
+      "description": "Samples per complex.",
+      "maximum": 250,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "num_steps": {
+      "default": 200,
+      "description": "Denoising steps per sample, at least 2.",
+      "maximum": 1000,
+      "minimum": 2,
+      "type": "integer"
+     },
+     "step_scale": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Diffusion step scale; null for the mode's default, 1.5 in structure mode and 1.0 in equilibrium mode."
+     },
+     "constraints": {
+      "description": "Contacts and bonds, in boltz's shapes. Each applies to every complex, so every complex must have the chains, residues and atoms it names.",
+      "items": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ContactConstraint"
+        },
+        {
+         "$ref": "#/$defs/BondConstraint"
+        }
+       ]
+      },
+      "type": "array"
+     },
+     "sampler": {
+      "const": "edm",
+      "default": "edm",
+      "description": "edm: unsteered EDM sampling.",
+      "type": "string"
+     },
+     "random_seed": {
+      "anyOf": [
+       {
+        "maximum": 2147483647,
+        "minimum": 0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Random seed; null for a random seed."
+     },
+     "allow_msa_seed_mismatch": {
+      "default": false,
+      "description": "Sample a protein against an MSA query of the same length that it does not match, such as a point mutant against its wild-type MSA.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "complexes"
+    ],
+    "type": "object"
+   }
   }
  }
 }

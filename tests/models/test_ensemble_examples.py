@@ -6,7 +6,7 @@ import pytest
 
 from openprotein.align import MSAFuture
 from openprotein.jobs.futures import StructurePredictionFuture
-from openprotein.models import AlphaFlow, BioEmu, ESMFlow, Gibbs, ModelsAPI
+from openprotein.models import AlphaFlow, BioEmu, BioEmu2, ESMFlow, Gibbs, ModelsAPI
 from openprotein.prompt import Prompt
 
 MSA_ID = "3f1c2a7e-9b4d-4e2a-8c1f-0d5e6a7b8c9d"
@@ -27,6 +27,7 @@ def _example(method) -> str:
     ("handle", "paths"),
     [
         (BioEmu, ["bioemu-v1-1"] * 2),
+        (BioEmu2, ["bioemu2"] * 2),
         (AlphaFlow, ["alphaflow-md-base-v1", "alphaflow-md-distilled-v1"]),
         (ESMFlow, ["esmflow-md-base-v1", "esmflow-md-distilled-v1"]),
         (Gibbs, ["esmfold", "gibbs", "gibbs"]),
