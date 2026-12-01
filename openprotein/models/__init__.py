@@ -1,6 +1,7 @@
 """Make the ModelsAPI class available on the package."""
 
 import importlib
+import warnings
 from typing import Any
 
 from openprotein import _deprecation
@@ -15,9 +16,10 @@ from .ensemble import (
     StructureEnsemblePredictionModel,
 )
 from .estimators import GP, SVD, UMAP
-from .folding import (
+from .fold import (
     AlphaFold2,
     Boltz1,
+    Boltz1x,
     Boltz2,
     ESMFold,
     ESMFold2,
@@ -28,7 +30,7 @@ from .folding import (
     RosettaFold3,
     StructurePredictionModel,
 )
-from .foundational import (
+from .foundation import (
     ESM1,
     ESM2,
     ESMC,
@@ -85,6 +87,7 @@ __all__ = [
     "BioEmu",
     "BioEmuInput",
     "Boltz1",
+    "Boltz1x",
     "Boltz2",
     "BoltzGen",
     "BoltzGenFuture",
@@ -159,7 +162,21 @@ _MOVED = {
 }
 
 
+_ALIAS_PACKAGES = {"folding": "fold", "foundational": "foundation"}
+
+
 def __getattr__(name: str) -> Any:
+    if name in _ALIAS_PACKAGES:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", FutureWarning)
+            module = importlib.import_module(f"{__name__}.{name}")
+        _deprecation.warn_deprecated(
+            f"{__name__}.{name}",
+            f"`{__name__}.{_ALIAS_PACKAGES[name]}`",
+            since="0.19.0",
+            removed_in="0.20.0",
+        )
+        return module
     if name == "SolubleMPNNModel":
         _deprecation.warn_deprecated(
             "openprotein.models.SolubleMPNNModel",
@@ -167,7 +184,7 @@ def __getattr__(name: str) -> Any:
             since="0.18.0",
             removed_in="0.19.0",
         )
-        from .foundational.proteinmpnn import _SolubleMPNN
+        from .foundation.proteinmpnn import _SolubleMPNN
 
         return _SolubleMPNN
     if name in _RENAMED:

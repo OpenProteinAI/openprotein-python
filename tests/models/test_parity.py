@@ -50,6 +50,13 @@ from tests.models.support import SUBMITTED_JOB, Stored, check_body
 Q = "c0ffee00-0000-4000-8000-000000000001"
 Q2 = "c0ffee00-0000-4000-8000-000000000002"
 SEQ = ["MKT"]
+MPNN_WEIGHTS = {"model_name": "v_48_020", "ca_only": False, "soluble_model": False}
+MPNN_PSSM = {
+    "pssm_multi": 0.0,
+    "pssm_threshold": 0.0,
+    "pssm_bias": False,
+    "pssm_log_odds": False,
+}
 PROTEIN = {"protein": {"id": "A", "sequence": "MKT"}}
 PROTEIN_MSA = {"protein": {"id": "A", "sequence": "MKT", "msa_id": None}}
 LIGAND = {"ligand": {"id": "L", "ccd": "ATP"}}
@@ -119,9 +126,10 @@ def _gp(models: ModelsAPI) -> GPModel:
 
 
 def _embedded(model: str, reduction: Any = "MEAN", **params) -> tuple[str, dict]:
+    body = {"sequences": SEQ, "reduction": reduction, **params}
     return (
         f"v1/models/{model}/batch/embeddings",
-        {"sequences": SEQ, "reduction": reduction, **params},
+        {name: value for name, value in body.items() if value is not None},
     )
 
 
@@ -135,20 +143,32 @@ CASES: dict[str, Case] = {
         reads=[("GET", "v1/models/poet-2")],
     ),
     "embedding.prot_seq.embed": Case(
-        lambda m, s: m.prot_seq.embed(SEQ), posts=[_embedded("prot-seq")]
+        lambda m, s: m.prot_seq.embed(SEQ, reduction="MEAN"),
+        posts=[
+            _embedded("prot-seq", chain_mode="linker", chain_linker="GGGGSGGGGSGGGGS")
+        ],
     ),
     "embedding.rotaprot.embed(reduction=None)": Case(
         lambda m, s: m.rotaprot_large_uniref50w.embed(SEQ, reduction=None),
-        posts=[_embedded("rotaprot-large-uniref50w", None)],
+        posts=[
+            _embedded(
+                "rotaprot-large-uniref50w",
+                None,
+                chain_mode="linker",
+                chain_linker="GGGGSGGGGSGGGGS",
+            )
+        ],
     ),
     "embedding.ablang2.embed": Case(
-        lambda m, s: m.ablang2.embed(SEQ), posts=[_embedded("ablang2")]
+        lambda m, s: m.ablang2.embed(SEQ, reduction="MEAN"),
+        posts=[_embedded("ablang2")],
     ),
     "embedding.esm2.embed": Case(
-        lambda m, s: m.esm2.embed(SEQ), posts=[_embedded("esm2_t33_650M_UR50D")]
+        lambda m, s: m.esm2.embed(SEQ, reduction="MEAN"),
+        posts=[_embedded("esm2_t33_650M_UR50D")],
     ),
     "embedding.poet.embed(prompt)": Case(
-        lambda m, s: m.poet.embed(SEQ, prompt="prompt-1"),
+        lambda m, s: m.poet.embed(SEQ, prompt="prompt-1", reduction="MEAN"),
         posts=[_embedded("poet", prompt_id="prompt-1")],
     ),
     "embedding.poet2.embed(prompt, query, decoder)": Case(
@@ -173,7 +193,16 @@ CASES: dict[str, Case] = {
     ),
     "embedding.prot_seq.logits": Case(
         lambda m, s: m.prot_seq.logits(SEQ),
-        posts=[("v1/models/prot-seq/batch/logits", {"sequences": SEQ})],
+        posts=[
+            (
+                "v1/models/prot-seq/batch/logits",
+                {
+                    "sequences": SEQ,
+                    "chain_mode": "linker",
+                    "chain_linker": "GGGGSGGGGSGGGGS",
+                },
+            )
+        ],
     ),
     "embedding.poet2.logits(prompt, query, decoder)": Case(
         lambda m, s: m.poet2.logits(
@@ -184,6 +213,7 @@ CASES: dict[str, Case] = {
                 "v1/models/poet-2/batch/logits",
                 {
                     "sequences": SEQ,
+                    "use_query_structure_in_decoder": True,
                     "prompt_id": "prompt-1",
                     "query_id": Q,
                     "decoder_type": "clm",
@@ -193,7 +223,16 @@ CASES: dict[str, Case] = {
     ),
     "embedding.prot_seq.attn": Case(
         lambda m, s: m.prot_seq.attn(SEQ),
-        posts=[("v1/models/prot-seq/batch/attn", {"sequences": SEQ})],
+        posts=[
+            (
+                "v1/models/prot-seq/batch/attn",
+                {
+                    "sequences": SEQ,
+                    "chain_mode": "linker",
+                    "chain_linker": "GGGGSGGGGSGGGGS",
+                },
+            )
+        ],
     ),
     "embedding.poet.score(prompt)": Case(
         lambda m, s: m.poet.score(SEQ, prompt="prompt-1"),
@@ -255,7 +294,11 @@ CASES: dict[str, Case] = {
         posts=[
             (
                 "v1/models/poet/single-site/scores",
-                {"base_sequence": "MKT", "prompt_id": "prompt-1"},
+                {
+                    "base_sequence": "MKT",
+                    "include_gaps": False,
+                    "prompt_id": "prompt-1",
+                },
             )
         ],
     ),
@@ -272,6 +315,7 @@ CASES: dict[str, Case] = {
                 "v1/models/poet-2/single-site/scores",
                 {
                     "base_sequence": "MKT",
+                    "include_gaps": False,
                     "prompt_id": "prompt-1",
                     "query_id": Q,
                     "use_query_structure_in_decoder": True,
@@ -329,6 +373,10 @@ CASES: dict[str, Case] = {
                     "ensemble_weights": [1.0, 2.0],
                     "ensemble_method": "arithmetic",
                     "num_samples": 10,
+                    "temperature": 1.0,
+                    "top_k": 20,
+                    "top_p": 1.0,
+                    "max_length": 1000,
                     "random_seed": 7,
                 },
             )
@@ -339,7 +387,16 @@ CASES: dict[str, Case] = {
         posts=[
             (
                 "v1/models/poet-2/generate/sequences",
-                {"design_id": DESIGN_ID, "random_seed": 7},
+                {
+                    "design_id": DESIGN_ID,
+                    "num_samples": 100,
+                    "temperature": 1.0,
+                    "top_k": 20,
+                    "top_p": 1.0,
+                    "max_length": 1000,
+                    "use_query_structure_in_decoder": True,
+                    "random_seed": 7,
+                },
             )
         ],
     ),
@@ -456,6 +513,7 @@ CASES: dict[str, Case] = {
                     "num_recycles": 3,
                     "num_steps": 100,
                     "random_seed": 7,
+                    "allow_msa_seed_mismatch": False,
                 },
             )
         ],
@@ -473,6 +531,7 @@ CASES: dict[str, Case] = {
                     "num_recycles": 3,
                     "num_steps": 100,
                     "random_seed": 7,
+                    "allow_msa_seed_mismatch": False,
                 },
             )
         ],
@@ -494,7 +553,6 @@ CASES: dict[str, Case] = {
                 {
                     "complexes": [[PROTEIN_MSA]],
                     "num_models": 1,
-                    "num_recycles": None,
                     "num_relax": 0,
                 },
             )
@@ -521,6 +579,7 @@ CASES: dict[str, Case] = {
                     "step_scale": 1.638,
                     "use_potentials": True,
                     "random_seed": 7,
+                    "allow_msa_seed_mismatch": False,
                 },
             )
         ],
@@ -530,7 +589,15 @@ CASES: dict[str, Case] = {
         posts=[
             (
                 "v1/models/boltz-1x/batch/structures",
-                {"complexes": [[PROTEIN_MSA]], "num_samples": 2, "random_seed": 7},
+                {
+                    "complexes": [[PROTEIN_MSA]],
+                    "num_samples": 2,
+                    "num_steps": 200,
+                    "num_recycles": 3,
+                    "step_scale": 1.638,
+                    "random_seed": 7,
+                    "allow_msa_seed_mismatch": False,
+                },
             )
         ],
     ),
@@ -553,6 +620,11 @@ CASES: dict[str, Case] = {
                     "properties": [{"affinity": {"binder": "L"}}],
                     "method": "X-RAY DIFFRACTION",
                     "random_seed": 7,
+                    "num_samples": 1,
+                    "num_steps": 200,
+                    "num_recycles": 3,
+                    "step_scale": 1.638,
+                    "allow_msa_seed_mismatch": False,
                 },
             )
         ],
@@ -570,6 +642,7 @@ CASES: dict[str, Case] = {
                     "num_recycles": 10,
                     "num_steps": 200,
                     "random_seed": 7,
+                    "allow_msa_seed_mismatch": False,
                 },
             )
         ],
@@ -579,7 +652,14 @@ CASES: dict[str, Case] = {
         posts=[
             (
                 "v1/models/protenix-v2/batch/structures",
-                {"complexes": [[PROTEIN_MSA]], "random_seed": 7},
+                {
+                    "complexes": [[PROTEIN_MSA]],
+                    "random_seed": 7,
+                    "num_samples": 1,
+                    "num_steps": 200,
+                    "num_recycles": 10,
+                    "allow_msa_seed_mismatch": False,
+                },
             )
         ],
     ),
@@ -596,6 +676,7 @@ CASES: dict[str, Case] = {
                     "num_recycles": 10,
                     "num_steps": 50,
                     "random_seed": 7,
+                    "allow_msa_seed_mismatch": False,
                 },
             )
         ],
@@ -615,7 +696,7 @@ CASES: dict[str, Case] = {
         posts=[
             (
                 "v1/models/proteinmpnn/batch/embeddings",
-                {"sequences": SEQ, "reduction": "MEAN", "query_id": Q},
+                {"sequences": SEQ, "query_id": Q, **MPNN_WEIGHTS},
             )
         ],
     ),
@@ -631,6 +712,7 @@ CASES: dict[str, Case] = {
                     "query_id": Q,
                     "decoding_orders": 1,
                     "random_seed": 1,
+                    **MPNN_WEIGHTS,
                 },
             )
         ],
@@ -640,7 +722,13 @@ CASES: dict[str, Case] = {
         posts=[
             (
                 "v1/models/proteinmpnn/single-site/scores",
-                {"base_sequence": "MKT", "query_id": Q, "random_seed": 1},
+                {
+                    "base_sequence": "MKT",
+                    "query_id": Q,
+                    "random_seed": 1,
+                    "decoding_orders": 1,
+                    **MPNN_WEIGHTS,
+                },
             )
         ],
     ),
@@ -659,6 +747,8 @@ CASES: dict[str, Case] = {
                     "num_samples": 100,
                     "temperature": 0.1,
                     "random_seed": 7,
+                    **MPNN_WEIGHTS,
+                    **MPNN_PSSM,
                 },
             )
         ],
@@ -668,7 +758,14 @@ CASES: dict[str, Case] = {
         posts=[
             (
                 "v1/models/solublempnn/generate/sequences",
-                {"query_id": Q, "num_samples": 10, "random_seed": 7},
+                {
+                    "query_id": Q,
+                    "num_samples": 10,
+                    "temperature": 0.1,
+                    "random_seed": 7,
+                    **MPNN_WEIGHTS,
+                    **MPNN_PSSM,
+                },
             )
         ],
     ),
@@ -972,7 +1069,7 @@ def test_the_contract_check_refuses_a_body_main_refuses(path, body):
     "call",
     [
         lambda m: m.prot_seq.single_site("MKT"),
-        lambda m: m.esm1b.single_site("MKT"),
+        lambda m: m.esm1b.indel("MKT", insert="A"),
         lambda m: m.ablang2.attn(SEQ),
         lambda m: m.proteinmpnn.indel("MKT", insert="A"),
         lambda m: m.esmfold.generate(),

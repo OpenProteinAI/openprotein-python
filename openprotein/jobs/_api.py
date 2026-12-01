@@ -106,7 +106,18 @@ def job_output_get(
     session: APISession, job_id: str, output_name: str, position: int
 ) -> dict[str, Any]:
     """Resolve an authorized logical output handle to metadata, never bytes."""
-    response = session.get(f"v1/data/results/{job_id}/{output_name}/{position}")
+    try:
+        response = session.get(f"v1/data/results/{job_id}/{output_name}/{position}")
+    except HTTPError as exc:
+        if exc.status_code != 409:
+            raise
+        try:
+            detail = exc.response.json()["detail"]
+        except (ValueError, KeyError, TypeError):
+            detail = None
+        if not isinstance(detail, str) or not detail:
+            detail = f"unit {position} of job {job_id} is not complete yet"
+        raise JobOutputsNotReady(detail) from exc
     return dict(response.json())
 
 

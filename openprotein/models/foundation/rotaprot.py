@@ -1,11 +1,11 @@
 """RotaProt."""
 
-from .base import ProteinLanguageModel
+from ._chains import _ChainedLanguageModel
 
 __all__ = ["RotaProt"]
 
 
-class RotaProt(ProteinLanguageModel):
+class RotaProt(_ChainedLanguageModel):
     """RotaProt, a masked protein language model.
 
     It has about 900M parameters and uses rotary position embeddings. Its checkpoints

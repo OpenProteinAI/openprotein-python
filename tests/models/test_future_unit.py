@@ -1,6 +1,8 @@
 """One unit of a models job, handled on its own."""
 
 import inspect
+import json
+from collections.abc import Callable
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -9,7 +11,13 @@ import pytest
 from requests import Response
 
 import openprotein.jobs as jobs_package
-from openprotein.errors import APIError, HTTPError, JobFailedException, TimeoutException
+from openprotein.errors import (
+    APIError,
+    HTTPError,
+    JobFailedException,
+    JobOutputsNotReady,
+    TimeoutException,
+)
 from openprotein.jobs import Job, JobStatus
 from openprotein.jobs.futures import (
     EmbeddingFuture,
@@ -257,88 +265,171 @@ class TestRetrieval:
         assert future.unit(0, output="annotations").get() == "some text"
 
 
-def _not_found(path: str) -> HTTPError:
+DETAIL = {404: "no output is stored", 409: "unit 0 of job job-1 is FAILURE"}
+
+
+def _read_error(path: str, code: int) -> HTTPError:
     response = Response()
-    response.status_code = 404
+    response.status_code = code
     response.url = path
-    response._content = b'{"detail": "no output is stored"}'
+    response._content = json.dumps({"detail": DETAIL[code]}).encode()
     return HTTPError(response)
+
+
+def _future_whose_reads_fail(
+    mock_session, serve: Callable[..., MagicMock], code: int
+) -> Future:
+    """A future whose output reads answer ``code``, and ``serve`` the rest."""
+
+    def handler(path: str, **kwargs: Any) -> MagicMock:
+        if "/results" in path:
+            raise _read_error(path, code)
+        return serve(path, **kwargs)
+
+    mock_session.get.side_effect = handler
+    return Future(mock_session, Job.model_validate(JOB))
+
+
+UNREADABLE = pytest.mark.parametrize("code", [404, 409])
+
+
+def _record_read_errors(monkeypatch, future: Future) -> list[Exception]:
+    """Collect every error ``future.get_item`` raises, as raised."""
+    errors: list[Exception] = []
+    get_item = future.get_item
+
+    def recording(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return get_item(*args, **kwargs)
+        except Exception as error:
+            errors.append(error)
+            raise
+
+    monkeypatch.setattr(future, "get_item", recording)
+    return errors
 
 
 class TestFailedUnitRead:
     def test_get_raises_for_a_snapshot_that_is_failed(self, mock_session):
-        future = _future_in(mock_session, "FAILED", error={"message": "boom"})
+        future = _future_in(mock_session, "FAILURE", error={"message": "boom"})
         unit = future.units[0]
+        mock_session.get.reset_mock()
 
         with pytest.raises(JobFailedException) as raised:
             unit.get()
 
         assert raised.value.failure_message == "unit 0 failed: boom"
+        mock_session.get.assert_not_called()
 
     def test_get_raises_for_a_snapshot_that_is_canceled(self, mock_session):
         unit = _future_in(mock_session, "CANCELED").units[0]
+        mock_session.get.reset_mock()
 
         with pytest.raises(JobFailedException) as raised:
             unit.get()
 
         assert raised.value.failure_message == "unit 0 was canceled"
+        mock_session.get.assert_not_called()
 
-    def test_a_missing_output_refreshes_and_raises_for_a_failed_unit(
-        self, mock_session
+    @pytest.mark.parametrize(
+        ("state", "error", "message", "code"),
+        [
+            ("FAILURE", {"message": "boom"}, "unit 0 failed: boom", 404),
+            ("FAILURE", {"message": "boom"}, "unit 0 failed: boom", 409),
+            ("CANCELED", None, "unit 0 was canceled", 404),
+            ("CANCELED", None, "unit 0 was canceled", 409),
+            pytest.param(
+                "FAILED",
+                {"message": "boom"},
+                "unit 0 failed: boom",
+                404,
+                id="failed-record-404",
+            ),
+        ],
+    )
+    def test_an_unreadable_output_of_a_failed_or_canceled_unit_raises_job_failed(
+        self, mock_session, code, state, error, message
     ):
-        recorder = _Recorder(state="FAILED", error={"message": "boom"})
-
-        def handler(path: str, **kwargs: Any) -> MagicMock:
-            if "/results" in path:
-                raise _not_found(path)
-            return recorder(path, **kwargs)
-
-        mock_session.get.side_effect = handler
-        unit = Future(mock_session, Job.model_validate(JOB)).unit(
+        recorder = _Recorder(state=state, error=error)
+        unit = _future_whose_reads_fail(mock_session, recorder, code).unit(
             0, output="embeddings"
         )
 
         with pytest.raises(JobFailedException) as raised:
             unit.get()
 
-        assert raised.value.failure_message == "unit 0 failed: boom"
+        assert raised.value.failure_message == message
         assert recorder.unit_reads(0) == 1
 
-    def test_a_missing_output_of_a_live_unit_raises_the_not_found(self, mock_session):
-        recorder = _Recorder(state="RUNNING")
-
-        def handler(path: str, **kwargs: Any) -> MagicMock:
-            if "/results" in path:
-                raise _not_found(path)
-            return recorder(path, **kwargs)
-
-        mock_session.get.side_effect = handler
-        unit = Future(mock_session, Job.model_validate(JOB)).unit(
+    @UNREADABLE
+    @pytest.mark.parametrize("state", ["PENDING", "RUNNING"])
+    def test_an_unreadable_output_of_an_unfinished_unit_raises_not_ready(
+        self, mock_session, code, state
+    ):
+        recorder = _Recorder(state=state)
+        unit = _future_whose_reads_fail(mock_session, recorder, code).unit(
             0, output="embeddings"
         )
+
+        with pytest.raises(JobOutputsNotReady) as raised:
+            unit.get()
+
+        assert str(raised.value) == f"unit 0 of job job-1 is {state}"
+        assert recorder.unit_reads(0) == 1
+
+    def test_a_missing_output_of_a_succeeded_unit_raises_the_not_found(
+        self, mock_session, monkeypatch
+    ):
+        recorder = _Recorder(state="SUCCESS")
+        future = _future_whose_reads_fail(mock_session, recorder, 404)
+        read_errors = _record_read_errors(monkeypatch, future)
+        unit = future.unit(0, output="embeddings")
 
         with pytest.raises(HTTPError) as raised:
             unit.get()
 
+        assert raised.value is read_errors[0]
         assert raised.value.status_code == 404
         assert recorder.unit_reads(0) == 1
 
-    def test_a_failing_refresh_keeps_the_not_found_as_the_error(self, mock_session):
-        def handler(path: str, **kwargs: Any) -> MagicMock:
-            if "/results" in path:
-                raise _not_found(path)
-            raise ConnectionError("refresh failed")
+    def test_a_refused_read_of_a_unit_that_has_since_succeeded_raises_not_ready(
+        self, mock_session, monkeypatch
+    ):
+        recorder = _Recorder(state="SUCCESS")
+        future = _future_whose_reads_fail(mock_session, recorder, 409)
+        read_errors = _record_read_errors(monkeypatch, future)
+        unit = future.unit(0, output="embeddings")
 
-        mock_session.get.side_effect = handler
-        unit = Future(mock_session, Job.model_validate(JOB)).unit(
-            0, output="embeddings"
-        )
-
-        with pytest.raises(HTTPError) as raised:
+        with pytest.raises(JobOutputsNotReady) as raised:
             unit.get()
 
-        assert raised.value.status_code == 404
-        assert isinstance(raised.value.__cause__, ConnectionError)
+        assert raised.value is read_errors[0]
+        assert str(raised.value) == DETAIL[409]
+        assert recorder.unit_reads(0) == 1
+
+    @UNREADABLE
+    def test_a_failing_refresh_keeps_the_read_error(
+        self, mock_session, monkeypatch, code
+    ):
+        refresh_error = ConnectionError("refresh failed")
+
+        def refresh_fails(path: str, **kwargs: Any) -> MagicMock:
+            raise refresh_error
+
+        future = _future_whose_reads_fail(mock_session, refresh_fails, code)
+        read_errors = _record_read_errors(monkeypatch, future)
+        unit = future.unit(0, output="embeddings")
+
+        expected_error = HTTPError if code == 404 else JobOutputsNotReady
+        with pytest.raises(expected_error) as raised:
+            unit.get()
+
+        assert raised.value is read_errors[0]
+        if code == 404:
+            assert isinstance(raised.value, HTTPError)
+            assert raised.value.status_code == 404
+        assert DETAIL[code] in str(raised.value)
+        assert raised.value.__cause__ is refresh_error
 
     def test_a_successful_read_requests_no_unit_status(self, future, recorder):
         future.unit(0, output="embeddings").get()
@@ -401,7 +492,7 @@ class TestWait:
             future.unit(0).wait(timeout=0)
 
     def test_a_failed_unit_raises_job_failed_with_its_error_message(self, mock_session):
-        future = _future_in(mock_session, "FAILED", error={"message": "out of memory"})
+        future = _future_in(mock_session, "FAILURE", error={"message": "out of memory"})
 
         with pytest.raises(JobFailedException) as raised:
             future.unit(0).wait()
@@ -410,7 +501,7 @@ class TestWait:
         assert raised.value.failure_message == "unit 0 failed: out of memory"
 
     def test_a_failed_unit_without_a_message_raises_job_failed(self, mock_session):
-        future = _future_in(mock_session, "FAILED")
+        future = _future_in(mock_session, "FAILURE")
 
         with pytest.raises(JobFailedException) as raised:
             future.unit(1).wait()

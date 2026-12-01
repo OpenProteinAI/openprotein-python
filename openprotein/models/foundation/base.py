@@ -16,7 +16,7 @@ __all__ = ["ProteinLanguageModel"]
 
 
 class ProteinLanguageModel(Model):
-    """A protein language model: embeddings pooled by default, and fits on them.
+    """A protein language model: embeddings, and fits on them.
 
     ``fit_svd``, ``fit_umap`` and ``fit_gp`` fit on this model's embeddings,
     passing ``params`` as the embedding params, such as ``prompt_id``.
@@ -27,11 +27,27 @@ class ProteinLanguageModel(Model):
     def embed(
         self,
         sequences: list[str] | list[bytes] | AssayDataset,
-        reduction: Reduction | None = "MEAN",
+        reduction: Reduction | None = None,
         **params: Any,
     ) -> futures.EmbeddingFuture:
-        """Embed sequences or an assay's (``batch/embeddings``);
-        ``reduction=None`` is per residue.
+        """Embed sequences or an assay's (``batch/embeddings``).
+
+        Parameters
+        ----------
+        sequences : list of str or bytes or AssayDataset
+            Sequences to embed, or an assay whose sequences are embedded.
+        reduction : {"MEAN", "SUM"} or None
+            Pool each sequence's embedding over its residues. ``None`` keeps
+            one row per residue. A GP or UMAP fit on the embeddings needs a pooled
+            reduction.
+        **params
+            Other params of the model's ``batch/embeddings`` method, sent as
+            given.
+
+        Returns
+        -------
+        EmbeddingFuture
+            Future for the submitted embeddings.
         """
         return super().embed(sequences, reduction=reduction, **params)
 

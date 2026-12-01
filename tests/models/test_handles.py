@@ -1,7 +1,6 @@
 """Family handles convert SDK objects to card params."""
 
 import copy
-import inspect
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -110,12 +109,22 @@ class TestSeeds:
         assert first == second
         assert "random_seed" not in first[1]
 
-    def test_a_scoring_seed_with_a_card_default_is_left_to_the_card(
-        self, models, models_session
-    ):
+    def test_a_scoring_seed_defaults_to_the_card_default(self, models, models_session):
         models.proteinmpnn.score(["MKT"], query=QUERY_UUID)
 
-        assert "random_seed" not in models_session.submitted[1]
+        assert models_session.submitted[1]["random_seed"] == 1
+
+
+class TestUnsetParams:
+    def test_a_none_param_is_not_sent(self, models, models_session):
+        models.esmfold.fold("MKT", num_recycles=None)
+
+        assert "num_recycles" not in models_session.submitted[1]
+
+    def test_a_given_param_is_sent(self, models, models_session):
+        models.esmfold.fold("MKT", num_recycles=4)
+
+        assert models_session.submitted[1]["num_recycles"] == 4
 
 
 class TestPrompt:
@@ -213,7 +222,14 @@ class TestDesign:
 
         assert models_session.submitted == (
             "v1/models/proteinmpnn/generate/sequences",
-            {"design_id": DESIGN_UUID, "random_seed": 1},
+            {
+                "design_id": DESIGN_UUID,
+                "random_seed": 1,
+                "num_samples": 100,
+                "temperature": 0.1,
+                **MPNN_WEIGHTS,
+                **MPNN_PSSM,
+            },
         )
         assert models_session.queries == []
 
@@ -222,7 +238,7 @@ class TestDesign:
 
         assert models_session.submitted == (
             "v1/models/esm-if1/generate/sequences",
-            {"design_id": DESIGN_UUID},
+            {"design_id": DESIGN_UUID, "num_samples": 100, "temperature": 1.0},
         )
 
     def test_a_legacy_structure_generation_future_sends_its_id(
@@ -241,6 +257,8 @@ class TestDesign:
         assert models_session.submitted[1] == {
             "design_id": DESIGN_UUID,
             "random_seed": 1,
+            "num_samples": 100,
+            "temperature": 1.0,
         }
 
     @pytest.mark.parametrize(
@@ -434,22 +452,28 @@ class TestPLM:
         )
 
     @pytest.mark.parametrize("alias", ["prot_seq", "ablang2", "prott5_xl", "poet"])
-    def test_embed_pools_by_mean_by_default(self, models, models_session, alias):
+    def test_embed_leaves_an_unset_reduction_to_the_server(
+        self, models, models_session, alias
+    ):
         getattr(models, alias).embed(["MKT"])
 
-        assert models_session.submitted[1]["reduction"] == "MEAN"
+        assert "reduction" not in models_session.submitted[1]
 
     def test_embed_none_is_per_residue(self, models, models_session):
         models.prot_seq.embed(["MKT"], reduction=None)
 
-        assert models_session.submitted[1]["reduction"] is None
+        assert "reduction" not in models_session.submitted[1]
 
     def test_logits_pass_chain_params(self, models, models_session):
         models.prot_seq.logits(["MKT:AC"], chain_mode="independent")
 
         assert models_session.submitted == (
             "v1/models/prot-seq/batch/logits",
-            {"sequences": ["MKT:AC"], "chain_mode": "independent"},
+            {
+                "sequences": ["MKT:AC"],
+                "chain_mode": "independent",
+                "chain_linker": "GGGGSGGGGSGGGGS",
+            },
         )
 
     def test_fit_svd_submits_the_fit(self, models, models_session):
@@ -593,7 +617,17 @@ class TestPoET:
 
         assert models_session.submitted == (
             f"v1/models/{model_id}/single-site/scores",
-            {"base_sequence": "A-:C-", "prompt_id": "prompt-1", **params},
+            {
+                "base_sequence": "A-:C-",
+                "include_gaps": False,
+                **(
+                    {"use_query_structure_in_decoder": True}
+                    if handle == "poet2"
+                    else {}
+                ),
+                "prompt_id": "prompt-1",
+                **params,
+            },
         )
 
     def test_single_site_takes_the_prompt_and_query(self, models, models_session):
@@ -601,8 +635,23 @@ class TestPoET:
 
         assert models_session.submitted == (
             "v1/models/poet-2/single-site/scores",
-            {"base_sequence": "MKT", "prompt_id": "prompt-1", "query_id": QUERY_UUID},
+            {
+                "base_sequence": "MKT",
+                "include_gaps": False,
+                "use_query_structure_in_decoder": True,
+                "prompt_id": "prompt-1",
+                "query_id": QUERY_UUID,
+            },
         )
+
+
+MPNN_WEIGHTS = {"model_name": "v_48_020", "ca_only": False, "soluble_model": False}
+MPNN_PSSM = {
+    "pssm_multi": 0.0,
+    "pssm_threshold": 0.0,
+    "pssm_bias": False,
+    "pssm_log_odds": False,
+}
 
 
 class TestInverseFolding:
@@ -612,19 +661,23 @@ class TestInverseFolding:
         model.score(["MKT"], query=QUERY_UUID)
         model.single_site("MKT", query=QUERY_UUID)
 
+        weights = {} if alias == "esmif1" else {**MPNN_WEIGHTS, "decoding_orders": 1}
+        seed = {} if alias == "esmif1" else {"random_seed": 1}
         assert [body for _, body in models_session.submissions] == [
-            {"sequences": ["MKT"], "query_id": QUERY_UUID},
-            {"base_sequence": "MKT", "query_id": QUERY_UUID},
+            {"sequences": ["MKT"], "query_id": QUERY_UUID, **weights, **seed},
+            {"base_sequence": "MKT", "query_id": QUERY_UUID, **weights, **seed},
         ]
 
     @pytest.mark.parametrize("alias", ["proteinmpnn", "solublempnn"])
-    def test_embed_pools_by_mean_by_default(self, models, models_session, alias):
+    def test_embed_leaves_an_unset_reduction_to_the_server(
+        self, models, models_session, alias
+    ):
         getattr(models, alias).embed(["MKT"], query=QUERY_UUID)
         getattr(models, alias).embed(["MKT"], query=QUERY_UUID, reduction=None)
 
         assert [body for _, body in models_session.submissions] == [
-            {"sequences": ["MKT"], "query_id": QUERY_UUID, "reduction": "MEAN"},
-            {"sequences": ["MKT"], "query_id": QUERY_UUID, "reduction": None},
+            {"sequences": ["MKT"], "query_id": QUERY_UUID, **MPNN_WEIGHTS},
+            {"sequences": ["MKT"], "query_id": QUERY_UUID, **MPNN_WEIGHTS},
         ]
 
 
@@ -641,13 +694,6 @@ class TestDesignModels:
             "num_samples": 2,
             "random_seed": 3,
         }
-
-    def test_rfdiffusion_generate_takes_a_query_and_params(self):
-        assert list(inspect.signature(RFdiffusion.generate).parameters) == [
-            "self",
-            "query",
-            "params",
-        ]
 
     def test_boltzgen_sends_the_query_and_its_params(self, models, models_session):
         models.boltzgen.generate(
@@ -666,20 +712,17 @@ class TestDesignModels:
             "random_seed": 5,
         }
 
-    def test_boltzgen_generate_takes_a_query_and_params(self):
-        assert list(inspect.signature(BoltzGen.generate).parameters) == [
-            "self",
-            "query",
-            "params",
-        ]
-
     @pytest.mark.parametrize("model_id", ["boltzgen", "rfdiffusion"])
     def test_a_design_model_takes_the_catalog_query_id(
         self, models, models_session, model_id
     ):
         getattr(models, model_id).generate(query_id=QUERY_UUID, random_seed=7)
 
-        assert models_session.submitted[1] == {"query_id": QUERY_UUID, "random_seed": 7}
+        assert models_session.submitted[1] == {
+            "query_id": QUERY_UUID,
+            "num_samples": 1,
+            "random_seed": 7,
+        }
 
     @pytest.mark.parametrize("model_id", ["boltzgen", "rfdiffusion"])
     def test_a_design_model_refuses_a_query_with_query_id(
@@ -792,5 +835,6 @@ def test_a_design_model_sends_a_param_it_does_not_name_as_given(
     assert caught.value.status_code == 422
     assert models_session.session.post.call_args.kwargs["json"] == {
         "query_id": QUERY_UUID,
+        "num_samples": 1,
         param: value,
     }

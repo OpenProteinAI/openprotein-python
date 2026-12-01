@@ -170,11 +170,9 @@ class ModelsSession:
         value = self.outputs[(job_id, output)][position]
         if not isinstance(value, Stored):
             return {"inline": value}
-        uri = f"s3://results/{job_id}/{output}/{position}"
-        self.blobs[uri] = value.data
+        self.blobs[f"v1/data/results/{job_id}/{output}/{position}/content"] = value.data
         return {
             "ref": {
-                "uri": uri,
                 "byte_length": len(value.data),
                 "sha256": hashlib.sha256(value.data).hexdigest(),
                 "codec": value.codec,
@@ -195,7 +193,16 @@ class ModelsSession:
             "next_cursor": None,
         }
 
+    def _content(self, data: bytes) -> MagicMock:
+        response = MagicMock(status_code=200)
+        response.__enter__.return_value = response
+        response.iter_content.side_effect = lambda chunk_size: iter([data])
+        return response
+
     def _get(self, path: str, **kwargs: Any) -> MagicMock:
+        if path.endswith("/content"):
+            assert kwargs.get("stream") is True
+            return self._content(self.blobs[path])
         if path in self.get_routes:
             return self._response(self.get_routes[path])
         if path.startswith("v1/data/results/"):

@@ -144,12 +144,12 @@ def test_reading_a_prompt_the_data_routes_do_not_hold_raises_the_404(session):
     with pytest.raises(HTTPError) as error:
         list(prompt)
     assert error.value.status_code == 404
-    session.get.assert_called_once_with("v1/data/prompts/s1/download")
+    session.get.assert_called_once_with("v1/data/prompts/s1/content")
 
 
 def test_iterating_yields_each_replicate(prompt, session):
     assert list(prompt) == [["ACDE", "AC:DE"], ["MKVL"]]
-    session.get.assert_called_once_with("v1/data/prompts/p1/download")
+    session.get.assert_called_once_with("v1/data/prompts/p1/content")
 
 
 def test_len_and_indexing_read_the_replicates(prompt):

@@ -33,14 +33,14 @@ class PromptMetadata(BaseModel):
 
 
 class PromptUnitValue(BaseModel):
-    """One replicate's presigned value."""
+    """One replicate's stored value."""
 
     position: int
     value: dict[str, Any]
 
 
 class PromptRecord(PromptMetadata):
-    """One row read in full, carrying each replicate's presigned value.
+    """One row read in full, carrying each replicate's stored value.
 
     ``value`` is ``None`` until the row's job has produced the replicates.
     """

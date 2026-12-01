@@ -1,11 +1,11 @@
 """ProtSeq."""
 
-from .base import ProteinLanguageModel
+from ._chains import _ChainedLanguageModel
 
 __all__ = ["ProtSeq"]
 
 
-class ProtSeq(ProteinLanguageModel):
+class ProtSeq(_ChainedLanguageModel):
     """ProtSeq, a masked protein language model trained on UniRef50.
 
     It has about 300M parameters and was trained with contact and secondary structure

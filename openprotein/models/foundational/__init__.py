@@ -1,29 +1,14 @@
-"""Foundational protein models: language models and inverse folding."""
+"""Deprecated alias of :py:mod:`openprotein.models.foundation`.
 
-from .ablang2 import AbLang2
-from .base import ProteinLanguageModel
-from .esm1 import ESM1
-from .esm2 import ESM2
-from .esmc import ESMC
-from .esmif1 import ESMIF1
-from .poet import PoET
-from .poet2 import PoET2
-from .proteinmpnn import ProteinMPNN
-from .protseq import ProtSeq
-from .prott5 import ProtT5
-from .rotaprot import RotaProt
+.. deprecated:: 0.19.0
+    Use :py:mod:`openprotein.models.foundation`. This alias is removed in 0.20.0.
+"""
 
-__all__ = [
-    "ESM1",
-    "ESM2",
-    "ESMC",
-    "ESMIF1",
-    "AbLang2",
-    "PoET",
-    "PoET2",
-    "ProtSeq",
-    "ProtT5",
-    "ProteinLanguageModel",
-    "ProteinMPNN",
-    "RotaProt",
-]
+from openprotein import _deprecation
+from openprotein.models import foundation
+
+__all__ = list(foundation.__all__)
+
+__getattr__ = _deprecation.alias_package(
+    __name__, foundation, since="0.19.0", removed_in="0.20.0"
+)

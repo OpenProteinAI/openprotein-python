@@ -9,9 +9,10 @@ from openprotein.errors import HTTPError
 
 from . import _api, estimators, gp, svd, umap
 from .ensemble import AlphaFlow, BioEmu, ESMFlow
-from .folding import (
+from .fold import (
     AlphaFold2,
     Boltz1,
+    Boltz1x,
     Boltz2,
     ESMFold,
     ESMFold2,
@@ -21,7 +22,7 @@ from .folding import (
     ProtenixV2,
     RosettaFold3,
 )
-from .foundational import (
+from .foundation import (
     ESM1,
     ESM2,
     ESMC,
@@ -34,7 +35,7 @@ from .foundational import (
     ProtT5,
     RotaProt,
 )
-from .foundational.proteinmpnn import _SolubleMPNN
+from .foundation.proteinmpnn import _SolubleMPNN
 from .generative import BoltzGen, RFdiffusion
 from .gp import GPModel
 from .model import Model
@@ -285,12 +286,12 @@ class ModelsAPI:
         return self.boltz_1
 
     @property
-    def boltz_1x(self) -> Boltz1:
+    def boltz_1x(self) -> Boltz1x:
         """``boltz-1x``."""
-        return self._handle("boltz-1x", Boltz1)
+        return self._handle("boltz-1x", Boltz1x)
 
     @property
-    def boltz1x(self) -> Boltz1:
+    def boltz1x(self) -> Boltz1x:
         """``boltz-1x``."""
         return self.boltz_1x
 

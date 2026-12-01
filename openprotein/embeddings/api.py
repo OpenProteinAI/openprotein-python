@@ -9,7 +9,7 @@ from typing import BinaryIO, Iterator
 import numpy as np
 from pydantic import TypeAdapter
 
-from openprotein import csv
+from openprotein import _deprecation, csv
 from openprotein.base import APISession
 from openprotein.common import ModelMetadata
 from openprotein.errors import InvalidParameterError
@@ -576,8 +576,8 @@ def request_generate_post(
     model_id: str,
     num_samples: int = 100,
     temperature: float = 1.0,
-    topk: float | None = None,
-    topp: float | None = None,
+    top_k: float | None = None,
+    top_p: float | None = None,
     max_length: int = 1000,
     random_seed: int | None = None,
     **kwargs,
@@ -587,12 +587,19 @@ def request_generate_post(
         Returns a Job object referring to this request \
             that can be used to retrieve results later.
 
+    .. deprecated:: 0.19.0
+        ``topk=`` and ``topp=`` are removed in 0.20.0; pass ``top_k`` and ``top_p``.
+
     Parameters
     ----------
     session : APISession
         Session object for API communication.
     model_id : str
         model ID to request results from
+    top_k : float or None, optional
+        Number of top-k residues to consider during sampling.
+    top_p : float or None, optional
+        Cumulative probability threshold for top-p sampling.
     **kwargs:
         Optional parameters for models, e.g. prompt_id for PoET
 
@@ -600,14 +607,32 @@ def request_generate_post(
     -------
     job : Job
     """
+    top_k = _deprecation.renamed_keyword(
+        kwargs,
+        "request_generate_post",
+        "topk",
+        "top_k",
+        top_k,
+        since="0.19.0",
+        removed_in="0.20.0",
+    )
+    top_p = _deprecation.renamed_keyword(
+        kwargs,
+        "request_generate_post",
+        "topp",
+        "top_p",
+        top_p,
+        since="0.19.0",
+        removed_in="0.20.0",
+    )
     endpoint = _PATH_PREFIX + f"/models/{model_id}/generate"
 
     if not (0.1 <= temperature <= 2):
         raise InvalidParameterError("The 'temperature' must be between 0.1 and 2.")
-    if topk is not None and not (2 <= topk <= 20):
-        raise InvalidParameterError("The 'topk' must be between 2 and 20.")
-    if topp is not None and not (0 <= topp <= 1):
-        raise InvalidParameterError("The 'topp' must be between 0 and 1.")
+    if top_k is not None and not (2 <= top_k <= 20):
+        raise InvalidParameterError("The 'top_k' must be between 2 and 20.")
+    if top_p is not None and not (0 <= top_p <= 1):
+        raise InvalidParameterError("The 'top_p' must be between 0 and 1.")
     if random_seed is not None and not (0 <= random_seed <= 2**32):
         raise InvalidParameterError("The 'random_seed' must be between 0 and 2^32.")
 
@@ -619,10 +644,10 @@ def request_generate_post(
         "temperature": temperature,
         "maxlen": max_length,
     }
-    if topk is not None:
-        body["topk"] = topk
-    if topp is not None:
-        body["topp"] = topp
+    if top_k is not None:
+        body["top_k"] = top_k
+    if top_p is not None:
+        body["top_p"] = top_p
     if random_seed is not None:
         body["seed"] = random_seed
     if kwargs.get("prompt_id"):

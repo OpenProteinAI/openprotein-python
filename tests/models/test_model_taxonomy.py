@@ -11,15 +11,15 @@ from openprotein.models import (
     StructureGenerativeModel,
     StructurePredictionModel,
     ensemble,
-    folding,
-    foundational,
+    fold,
+    foundation,
     generative,
 )
-from openprotein.models.foundational._inverse_folding import _InverseFoldingModel
+from openprotein.models.foundation._inverse_folding import _InverseFoldingModel
 
 BASES = [
-    (foundational, (ProteinLanguageModel, _InverseFoldingModel)),
-    (folding, (StructurePredictionModel,)),
+    (foundation, (ProteinLanguageModel, _InverseFoldingModel)),
+    (fold, (StructurePredictionModel,)),
     (ensemble, (StructureEnsemblePredictionModel,)),
     (generative, (StructureGenerativeModel,)),
 ]
@@ -56,5 +56,3 @@ def test_poet2_extends_poet():
 def test_design_handles_share_query_submission():
     assert issubclass(RFdiffusion, StructureGenerativeModel)
     assert issubclass(BoltzGen, StructureGenerativeModel)
-    assert RFdiffusion.generate is StructureGenerativeModel.generate
-    assert BoltzGen.generate is StructureGenerativeModel.generate

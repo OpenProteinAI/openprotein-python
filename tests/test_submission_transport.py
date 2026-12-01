@@ -13,7 +13,7 @@ from requests.packages.urllib3.exceptions import NewConnectionError, SSLError  #
 from requests.packages.urllib3.util.retry import Retry  # type: ignore
 
 from openprotein import auth_store
-from openprotein.base import APISession
+from openprotein.base import _DOWNLOAD_WORKERS, APISession
 
 
 class _Server:
@@ -241,3 +241,10 @@ def test_a_submission_get_is_still_retried_after_a_502(serve, make_session):
 
     assert response.status_code == 200
     assert len(server.requests) == 2
+
+
+def test_results_content_pools_one_connection_per_concurrent_download(make_session):
+    session = make_session("https://test.invalid/")
+    adapter = session.get_adapter("https://test.invalid/v1/data/results/j/o/0/content")
+
+    assert adapter._pool_maxsize >= _DOWNLOAD_WORKERS

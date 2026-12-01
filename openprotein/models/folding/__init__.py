@@ -1,27 +1,14 @@
-"""Structure prediction models."""
+"""Deprecated alias of :py:mod:`openprotein.models.fold`.
 
-from .alphafold2 import AlphaFold2
-from .base import StructurePredictionModel
-from .boltz1 import Boltz1
-from .boltz2 import Boltz2
-from .esmfold import ESMFold
-from .esmfold2 import ESMFold2
-from .minifold import MiniFold
-from .opendde import OpenDDE
-from .protenix import Protenix
-from .protenix_v2 import ProtenixV2
-from .rosettafold3 import RosettaFold3
+.. deprecated:: 0.19.0
+    Use :py:mod:`openprotein.models.fold`. This alias is removed in 0.20.0.
+"""
 
-__all__ = [
-    "AlphaFold2",
-    "Boltz1",
-    "Boltz2",
-    "ESMFold",
-    "ESMFold2",
-    "MiniFold",
-    "OpenDDE",
-    "Protenix",
-    "ProtenixV2",
-    "RosettaFold3",
-    "StructurePredictionModel",
-]
+from openprotein import _deprecation
+from openprotein.models import fold
+
+__all__ = list(fold.__all__)
+
+__getattr__ = _deprecation.alias_package(
+    __name__, fold, since="0.19.0", removed_in="0.20.0"
+)

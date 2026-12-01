@@ -35,9 +35,7 @@ def sample_record(sample_summary) -> dict:
         "value": [
             {
                 "position": 0,
-                "value": {
-                    "ref": {"download_url": "https://example.test/uploads/deadbeef"}
-                },
+                "value": {"ref": {"byte_length": 0}},
             }
         ],
     }
@@ -115,7 +113,7 @@ def test_prompts_download_reads_the_zip(mock_session):
     payload = _zip_of([b">c1\nACDE\n"])
     mock_session.get.return_value.content = payload
     assert prompts_download(mock_session, "prompt123") == payload
-    assert mock_session.get.call_args[0][0] == "v1/data/prompts/prompt123/download"
+    assert mock_session.get.call_args[0][0] == "v1/data/prompts/prompt123/content"
 
 
 def _http_error(status_code: int, payload: dict) -> HTTPError:
@@ -198,7 +196,7 @@ def test_prompt_wrapper_methods_route_to_its_id(mock_session, sample_record):
     prompt = Prompt(mock_session, PromptMetadata.model_validate(sample_record))
 
     assert list(prompt) == [["ACDE"], ["MKVL"]]
-    assert mock_session.get.call_args[0][0] == "v1/data/prompts/prompt123/download"
+    assert mock_session.get.call_args[0][0] == "v1/data/prompts/prompt123/content"
 
     prompt.update(description="d")
     assert mock_session.patch.call_args.kwargs["json"] == {"description": "d"}

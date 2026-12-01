@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from openprotein import config
+from openprotein import base, config
 from openprotein.base import APISession
 from openprotein.errors import JobFailedException
 
@@ -35,7 +35,6 @@ class JobsAPI:
 
     def __init__(self, session: APISession):
         self.session = session
-        self._storage = _storage.DirectArtifactStorage()
 
     # Qualify `list` because the method name shadows the builtin in annotations.
     def list(
@@ -92,26 +91,27 @@ class JobsAPI:
         follow: bool = False,
         interval: float = config.POLLING_INTERVAL,
     ) -> Iterator[_JobOutput]:
-        """Stream decoded outputs in submission order, retaining duplicate positions.
+        """Stream decoded outputs in submission order.
 
-        HTTP resolves authorized metadata; the storage adapter downloads and
-        verifies artifact bytes directly, a few downloads at a time and at most
-        twice that many ahead of the caller. ``output_name=None`` reads the
-        method's default output.
+        A ref's bytes are read from the API's content route, verified against
+        the ref, a few reads at a time and at most twice that many ahead of the
+        caller. ``output_name=None`` reads the method's default output.
 
         An emitted output grows while its job runs. The stream ends at the items
         registered now, or with ``follow`` reads again every ``interval`` seconds
         until the output is complete.
         """
-        pool = ThreadPoolExecutor(max_workers=_storage.DOWNLOAD_WORKERS)
+        pool = ThreadPoolExecutor(max_workers=base._DOWNLOAD_WORKERS)
         pending: deque[Pending[_JobOutput]] = deque()
         try:
-            for values in self._iter_output_pages(
+            for name, values in self._iter_output_pages(
                 job_id, output_name, follow, interval
             ):
                 for entry in values:
-                    pending.append(pool.submit(self._decode_job_output, job_id, entry))
-                    if len(pending) >= 2 * _storage.DOWNLOAD_WORKERS:
+                    pending.append(
+                        pool.submit(self._decode_job_output, job_id, name, entry)
+                    )
+                    if len(pending) >= 2 * base._DOWNLOAD_WORKERS:
                         yield pending.popleft().result()
                 if not values:
                     while pending:
@@ -127,15 +127,18 @@ class JobsAPI:
         output_name: str | None,
         follow: bool,
         interval: float,
-    ) -> Iterator[list[dict[str, Any]]]:
-        """Each page's entries. An empty page that keeps the cursor is caught up."""
+    ) -> Iterator[tuple[str | None, list[dict[str, Any]]]]:
+        """Each page's output name and entries.
+
+        An empty page that keeps the cursor is caught up.
+        """
         cursor: str | None = None
         while True:
             page = _api.job_output_page(
                 self.session, job_id, output_name, cursor=cursor
             )
             values = page.get("values", [])
-            yield values
+            yield output_name or page.get("output"), values
             next_cursor = page.get("next_cursor")
             if not next_cursor:
                 return
@@ -145,7 +148,9 @@ class JobsAPI:
                 time.sleep(interval)
             cursor = next_cursor
 
-    def _decode_job_output(self, job_id: str, entry: dict[str, Any]) -> _JobOutput:
+    def _decode_job_output(
+        self, job_id: str, output_name: str | None, entry: dict[str, Any]
+    ) -> _JobOutput:
         position = entry["position"]
         if type(position) is not int or position < 0:
             raise ValueError("output position must be a nonnegative integer")
@@ -153,10 +158,17 @@ class JobsAPI:
             raise JobFailedException(
                 job_id, f"output at position {position} failed: {entry['error']}"
             )
+        value = entry.get("value")
+        if isinstance(value, dict) and "ref" in value and not output_name:
+            raise ValueError(f"results of job {job_id} do not name their output")
+        storage = _storage.ContentStorage(
+            self.session,
+            f"v1/data/results/{job_id}/{output_name}/{position}/content",
+        )
         return _JobOutput(
             position=position,
             unit_id=str(entry["unit_id"]),
-            value=_decode.decode_value(entry.get("value"), self._storage),
+            value=_decode.decode_value(value, storage),
         )
 
     def _get_job_output(
@@ -164,7 +176,9 @@ class JobsAPI:
     ) -> _JobOutput:
         """Read the stable public (job, position, output) handle."""
         return self._decode_job_output(
-            job_id, _api.job_output_get(self.session, job_id, output_name, position)
+            job_id,
+            output_name,
+            _api.job_output_get(self.session, job_id, output_name, position),
         )
 
     def _iter_job_units(self, job_id: str) -> Iterator[_UnitRecord]:

@@ -6,9 +6,10 @@ from unittest.mock import MagicMock
 import pandas as pd
 import pytest
 
-from openprotein.data import AssayDataset, DataAPI
+from openprotein.data import Assay, AssayDataset, DataAPI
+from openprotein.data.schemas import AssayMetadata
 from openprotein.embeddings.future import EmbeddingsResultFuture
-from openprotein.errors import HTTPError, JobFailedException
+from openprotein.errors import HTTPError, JobFailedException, JobOutputsNotReady
 from openprotein.jobs import Future, Job
 from openprotein.jobs import futures as results
 from openprotein.jobs.futures import (
@@ -65,7 +66,7 @@ class TestEmbedAnAssay:
 
         future = models.esm2.embed(assay)
 
-        body = {"assay_id": ASSAY, "reduction": "MEAN"}
+        body = {"assay_id": ASSAY}
         assert models_session.submitted == (
             f"v1/models/{ESM2}/batch/embeddings",
             body,
@@ -84,12 +85,42 @@ class TestEmbedAnAssay:
         assert isinstance(future, results.EmbeddingFuture)
         assert future.dataset is assay
 
+    def test_an_unset_reduction_is_left_to_the_server(self, models, models_session):
+        models.esm2.embed(SEQUENCES)
+
+        assert "reduction" not in models_session.submitted[1]
+
+    def test_a_pending_assay_is_refused_before_anything_is_submitted(
+        self, models, models_session
+    ):
+        pending = {
+            "assay_name": "copy",
+            "assay_description": "",
+            "assay_id": ASSAY,
+            "original_filename": "data.csv",
+            "created_date": "2026-11-25T00:00:00Z",
+            "num_rows": 4,
+            "num_entries": 4,
+            "measurement_names": ["fitness"],
+            "status": "RUNNING",
+            "align_job_id": "j1",
+        }
+        models_session.get_routes["v1/assaydata/metadata"] = pending
+        assay = Assay(models_session.session, AssayMetadata.model_validate(pending))
+
+        with pytest.raises(JobOutputsNotReady, match=f"Assay {ASSAY} is RUNNING"):
+            models.get_model("svd/s-1").transform(assay)
+
+        assert models_session.submissions == []
+        paths = [call.args[0] for call in models_session.session.get.call_args_list]
+        assert f"v1/assaydata/{ASSAY}" not in paths
+
     def test_sequences_leave_no_dataset(self, models):
         future = models.esm2.embed(SEQUENCES, reduction=None)
 
         assert future.dataset is None
         assert future._submission == _Submission(
-            ESM2, "batch/embeddings", {"sequences": SEQUENCES, "reduction": None}
+            ESM2, "batch/embeddings", {"sequences": SEQUENCES}
         )
 
 

@@ -264,13 +264,12 @@ class TestStream:
     ):
         job_id = JOB["job_id"]
         payloads = [_vector_bytes([1.0]), _vector_bytes([2.0])]
-        from openprotein.jobs._storage import DirectArtifactStorage
 
-        monkeypatch.setattr(
-            DirectArtifactStorage,
-            "iter_bytes",
-            lambda self, ref: iter([payloads[int(ref["uri"].rsplit("/", 1)[1])]]),
-        )
+        def content(data):
+            response = MagicMock(status_code=200)
+            response.__enter__.return_value = response
+            response.iter_content.return_value = iter([data])
+            return response
 
         def handler(path, **kwargs):
             response = MagicMock(status_code=200)
@@ -290,7 +289,6 @@ class TestStream:
                             "unit_id": f"u{position}",
                             "value": {
                                 "ref": {
-                                    "uri": f"s3://content/{position}",
                                     "byte_length": len(payload),
                                     "sha256": hashlib.sha256(payload).hexdigest(),
                                     "codec": "ndarray-v1",
@@ -301,6 +299,10 @@ class TestStream:
                     ],
                     "next_cursor": None,
                 }
+            elif path.startswith(f"v1/data/results/{job_id}/embeddings/"):
+                position = int(path.split("/")[-2])
+                assert path.endswith("/content") and kwargs == {"stream": True}
+                return content(payloads[position])
             else:
                 raise AssertionError(f"unexpected GET {path}")
             return response

@@ -9,7 +9,7 @@ import pytest
 
 from openprotein.data import Assay, AssayDataset, DataAPI
 from openprotein.data.schemas import AssayMetadata
-from openprotein.errors import HTTPError
+from openprotein.errors import HTTPError, JobFailedException, JobOutputsNotReady
 from openprotein.jobs.schemas import JobStatus
 
 METADATA = {
@@ -24,11 +24,32 @@ METADATA = {
     "sequence_length": 4,
 }
 
+PAGE = {
+    "assaymetadata": METADATA,
+    "page_size": 2,
+    "page_offset": 0,
+    "assaydata": [
+        {"mut_sequence": "ACDE", "measurement_values": [1.0]},
+        {"mut_sequence": "ACDF", "measurement_values": [2.0]},
+    ],
+}
+
+
+READS = [
+    pytest.param(lambda assay: assay.get_slice(0, 2), id="get_slice"),
+    pytest.param(lambda assay: assay.get_first(), id="get_first"),
+    pytest.param(lambda assay: assay._get_all(), id="_get_all"),
+]
+
 
 def _response(payload=None, status=200):
     response = MagicMock(status_code=status)
     response.json.return_value = payload
     return response
+
+
+def _paths(session: MagicMock) -> list[str]:
+    return [call.args[0] for call in session.get.call_args_list]
 
 
 @pytest.fixture
@@ -206,3 +227,84 @@ def test_an_assay_from_session_data_pickles():
     restored = pickle.loads(pickle.dumps(assay))
     assert isinstance(restored, Assay)
     assert (restored.id, len(restored), restored.page_size) == ("a1", 100, 10)
+
+
+@pytest.mark.parametrize("status", ["PENDING", "RUNNING"])
+@pytest.mark.parametrize("read", READS)
+def test_reading_a_pending_assay_names_its_status_and_requests_no_page(
+    session, read, status
+):
+    pending = METADATA | {"status": status, "align_job_id": "j1"}
+    session.get.return_value = _response(pending)
+    assay = Assay(session, AssayMetadata.model_validate(pending))
+    with pytest.raises(JobOutputsNotReady, match=f"Assay a1 is {status}"):
+        read(assay)
+    session.get.assert_called_once_with(
+        "v1/assaydata/metadata", params={"assay_id": "a1"}
+    )
+
+
+@pytest.mark.parametrize("read", READS)
+def test_reading_a_failed_assay_raises_and_requests_no_page(session, read):
+    failed = METADATA | {"status": "FAILURE", "align_job_id": "j1"}
+    session.get.return_value = _response(failed)
+    assay = Assay(session, AssayMetadata.model_validate(failed))
+    with pytest.raises(JobFailedException, match=r"^Job j1 failed$"):
+        read(assay)
+    session.get.assert_called_once_with(
+        "v1/assaydata/metadata", params={"assay_id": "a1"}
+    )
+
+
+@pytest.mark.parametrize("read", READS)
+def test_reading_a_canceled_assay_raises_and_requests_no_page(session, read):
+    canceled = METADATA | {"status": "CANCELED", "align_job_id": "j1"}
+    session.get.return_value = _response(canceled)
+    assay = Assay(session, AssayMetadata.model_validate(canceled))
+    with pytest.raises(JobFailedException, match="Job j1 failed: the job was canceled"):
+        read(assay)
+    session.get.assert_called_once_with(
+        "v1/assaydata/metadata", params={"assay_id": "a1"}
+    )
+
+
+@pytest.mark.parametrize("status", ["SUCCESS", None])
+@pytest.mark.parametrize("read", READS)
+def test_a_ready_assay_reads_its_rows_without_reading_its_metadata(
+    session, read, status
+):
+    assay = Assay(session, AssayMetadata.model_validate(METADATA | {"status": status}))
+    session.get.return_value = _response(PAGE)
+    assert read(assay)["sequence"].tolist() == ["ACDE", "ACDF"]
+    assert _paths(session) == ["v1/assaydata/a1"]
+
+
+def test_an_assay_ready_when_its_metadata_is_read_again_returns_its_rows(session):
+    pending = METADATA | {"status": "RUNNING", "align_job_id": "j1"}
+    assay = Assay(session, AssayMetadata.model_validate(pending))
+    session.get.side_effect = [
+        _response(pending | {"status": "SUCCESS"}),
+        _response(PAGE),
+    ]
+    assert assay.get_slice(0, 2)["sequence"].tolist() == ["ACDE", "ACDF"]
+    assert assay.status is JobStatus.SUCCESS
+    assert _paths(session) == ["v1/assaydata/metadata", "v1/assaydata/a1"]
+
+
+def test_get_all_raises_the_first_pages_error(assay, session):
+    session.get.side_effect = HTTPError(
+        _response({"detail": "assay a1 is RUNNING"}, status=409)
+    )
+    with pytest.raises(HTTPError) as error:
+        assay._get_all()
+    assert error.value.status_code == 409
+
+
+def test_get_all_returns_the_rows_read_before_a_page_fails(assay, session):
+    assay.page_size = 2
+    session.get.side_effect = [
+        _response(PAGE),
+        HTTPError(_response({"detail": "x"}, status=500)),
+    ]
+    assert assay._get_all()["sequence"].tolist() == ["ACDE", "ACDF"]
+    assert len(_paths(session)) == 2

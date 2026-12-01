@@ -102,7 +102,10 @@ def test_unset_controls_send_the_card_defaults(models_session, model_id):
     path, body = models_session.submitted
     assert path == f"v1/models/{model_id}/batch/structures"
     expected = CARD_DEFAULTS[HANDLES[model_id]]
-    assert {name: body[name] for name in expected} == expected
+    sent = {name: value for name, value in expected.items() if value is not None}
+    unset = [name for name, value in expected.items() if value is None]
+    assert {name: body[name] for name in sent} == sent
+    assert not set(unset) & set(body)
 
 
 def test_bioemu_sends_one_protein_per_input(models_session):
@@ -223,12 +226,19 @@ def test_flow_references_are_given_for_every_input_or_none(
     models_session.session.post.assert_not_called()
 
 
-@pytest.mark.parametrize("seed", [None, 0, 7])
+@pytest.mark.parametrize("seed", [0, 7])
 def test_explicit_seed_value_is_sent(models_session, seed):
     ModelsAPI(models_session.session).bioemu_v1_1.sample(
         [BioEmuInput("MKT", msa=None)], random_seed=seed
     )
     assert models_session.submitted[1]["random_seed"] == seed
+
+
+def test_a_none_seed_is_not_sent(models_session):
+    ModelsAPI(models_session.session).bioemu_v1_1.sample(
+        [BioEmuInput("MKT", msa=None)], random_seed=None
+    )
+    assert "random_seed" not in models_session.submitted[1]
 
 
 @pytest.mark.parametrize(

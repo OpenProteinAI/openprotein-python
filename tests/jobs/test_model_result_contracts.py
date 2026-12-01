@@ -15,7 +15,6 @@ from openprotein.jobs import JobsAPI
 from openprotein.predictor.api import decode_predict
 
 API = "https://api.example/"
-ARTIFACT = "https://storage.example/signed"
 PREDICTION_DATA = (
     Path(__file__).resolve().parents[1] / "data" / "model_result_contracts"
 )
@@ -80,11 +79,9 @@ def test_affinity_json_ref_decodes_for_item_and_page(jobs, monkeypatch):
         "state": "SUCCESS",
         "value": {
             "ref": {
-                "uri": "s3://content/affinity",
                 "byte_length": len(payload),
                 "sha256": hashlib.sha256(payload).hexdigest(),
                 "codec": "json-utf8-v1",
-                "download_url": ARTIFACT,
             }
         },
     }
@@ -92,11 +89,10 @@ def test_affinity_json_ref_decodes_for_item_and_page(jobs, monkeypatch):
 
     def request(session, method, url, **kwargs):
         assert method == "GET"
-        if url == ARTIFACT:
+        if url == API + "v1/data/results/job/affinity/0/content":
             downloads.append(url)
-            assert session.auth is None
-            assert "Authorization" not in session.headers
-            assert "Authorization" not in kwargs.get("headers", {})
+            assert session.auth is not None
+            assert kwargs["stream"] is True
             return response(200, url, payload)
         if url == API + "v1/data/results/job/affinity/0":
             body = entry
@@ -110,7 +106,7 @@ def test_affinity_json_ref_decodes_for_item_and_page(jobs, monkeypatch):
     assert [output.value for output in jobs._iter_job_outputs("job", "affinity")] == [
         expected
     ]
-    assert downloads == [ARTIFACT, ARTIFACT]
+    assert downloads == [API + "v1/data/results/job/affinity/0/content"] * 2
 
 
 def test_prediction_inline_values_preserve_quoted_property(jobs, monkeypatch):
