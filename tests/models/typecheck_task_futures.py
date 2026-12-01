@@ -34,6 +34,7 @@ from openprotein.models import (
     AlphaFlow,
     AlphaFold2,
     BioEmu,
+    BioEmu2,
     Boltz1,
     Boltz1x,
     Boltz2,
@@ -221,6 +222,7 @@ def inverse_folding_types(inverse: ESMIF1, proteinmpnn: ProteinMPNN) -> None:
 
 def structure_model_types(
     bioemu: BioEmu,
+    bioemu2: BioEmu2,
     alphaflow: AlphaFlow,
     esmflow: ESMFlow,
     gibbs: Gibbs,
@@ -228,6 +230,9 @@ def structure_model_types(
 ) -> None:
     assert_type(
         bioemu.sample([bioemu.Input("MKT", msa=None)]), StructurePredictionFuture
+    )
+    assert_type(
+        bioemu2.sample([bioemu2.Input("MKT", msa=None)]), StructurePredictionFuture
     )
     assert_type(
         alphaflow.sample([alphaflow.Input("MKT", msa="msa-id")]),

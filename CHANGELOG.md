@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.1 (2026-12-01)
+
+
+### Features
+
+* **models:** sample structure ensembles with bioemu2
+
 ## 0.20.0 (2026-12-01)
 
 

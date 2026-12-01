@@ -10,6 +10,7 @@ from openprotein.jobs.futures import StructurePredictionFuture
 from openprotein.jobs.schemas import JobType
 from openprotein.models import (
     AlphaFlowInput,
+    BioEmu2Input,
     BioEmuInput,
     ESMFlowInput,
     GibbsInput,
@@ -25,6 +26,7 @@ IDS = (
     "esmflow-md-base-v1",
     "esmflow-md-distilled-v1",
     "gibbs",
+    "bioemu2",
 )
 MSA_ID = "3f1c2a7e-9b4d-4e2a-8c1f-0d5e6a7b8c9d"
 PROMPT_ID = "5b2d8e4a-1c7f-4a3e-9d6b-2e8f0a1c3b5d"
@@ -65,6 +67,9 @@ def _submit(models, model_id, reference):
     sequence = reference.sequence
     if model_id == "bioemu-v1-1":
         entry = BioEmuInput(sequence, msa=MSA_ID)
+    elif model_id == "bioemu2":
+        entry = BioEmu2Input(sequence, msa=MSA_ID)
+        return handle.sample([entry, entry], n_samples=2, random_seed=7)
     elif model_id.startswith("alphaflow-"):
         entry = AlphaFlowInput(sequence, msa=MSA_ID)
     else:

@@ -34,6 +34,7 @@ CONTRACTS = {
     ("RosettaFold3", "fold"): "StructurePredictionFuture",
     ("AlphaFlow", "sample"): "StructurePredictionFuture",
     ("BioEmu", "sample"): "StructurePredictionFuture",
+    ("BioEmu2", "sample"): "StructurePredictionFuture",
     ("ESMFlow", "sample"): "StructurePredictionFuture",
     ("Gibbs", "sample"): "StructurePredictionFuture",
     ("_ChainedLanguageModel", "embed"): "EmbeddingFuture",

@@ -32,6 +32,7 @@ UNEXPOSED = {
     ("PoET2", "single-site/scores", "decoder_type"),
     ("PoET2", "indel/scores", "decoder_type"),
     ("ProteinMPNN", "generate/sequences", "probabilities_output_mode"),
+    ("BioEmu2", "batch/structures", "sampler"),
 }
 #: verb arguments that are SDK inputs rather than wire params
 SDK_ARGS = {

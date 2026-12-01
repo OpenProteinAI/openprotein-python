@@ -77,5 +77,21 @@
   "variant": null,
   "base": true,
   "max_sequence_length": 1500
+ },
+ "bioemu2": {
+  "input_types": [
+   "protein",
+   "dna",
+   "rna",
+   "ligand"
+  ],
+  "multichain": true,
+  "tags": [
+   "structure",
+   "fold"
+  ],
+  "variant": null,
+  "base": true,
+  "max_sequence_length": 1024
  }
 }

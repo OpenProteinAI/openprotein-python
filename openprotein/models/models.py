@@ -8,7 +8,7 @@ from openprotein.base import APISession
 from openprotein.errors import HTTPError
 
 from . import _api, estimators, gp, svd, umap
-from .ensemble import AlphaFlow, BioEmu, ESMFlow, Gibbs
+from .ensemble import AlphaFlow, BioEmu, BioEmu2, ESMFlow, Gibbs
 from .fold import (
     AlphaFold2,
     Boltz1,
@@ -364,6 +364,11 @@ class ModelsAPI:
     def bioemu(self) -> BioEmu:
         """``bioemu-v1-1``."""
         return self.bioemu_v1_1
+
+    @property
+    def bioemu2(self) -> BioEmu2:
+        """``bioemu2``."""
+        return self._handle("bioemu2", BioEmu2)
 
     @property
     def alphaflow_md_base_v1(self) -> AlphaFlow:
