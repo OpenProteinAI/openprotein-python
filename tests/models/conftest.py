@@ -8,21 +8,14 @@ import pytest
 from openprotein.align import AlignAPI
 from openprotein.jobs import Future, Job, JobsAPI, JobStatus
 from openprotein.jobs import _api as jobs_api
-from openprotein.jobs._storage import DirectArtifactStorage
 from openprotein.models.schemas import MethodDescriptor
 from openprotein.molecules import Complex
 from tests.models.support import ModelsSession, card
 
 
 @pytest.fixture
-def models_session(monkeypatch) -> ModelsSession:
-    session = ModelsSession()
-    monkeypatch.setattr(
-        DirectArtifactStorage,
-        "iter_bytes",
-        lambda self, reference: iter([session.blobs[reference["uri"]]]),
-    )
-    return session
+def models_session() -> ModelsSession:
+    return ModelsSession()
 
 
 @pytest.fixture

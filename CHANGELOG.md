@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.19.0 (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **jobs:** FutureUnit.get raises JobOutputsNotReady for a unit that isn't finished, where it raised HTTPError 404. catch JobOutputsNotReady or APIError.
+* **models:** `embed` on `session.models` handles returns one row per residue unless a reduction is given; v0.18.0 pooled by mean. Pass `reduction="MEAN"` for pooled embeddings, which a GP or UMAP fit needs.
+
+### Features
+
+* **jobs:** read results and prompts through authenticated content routes
+* **models:** name every model's inference params on its handle
+* **models:** embed per residue unless a reduction is given
+* **molecules:** structure ensemble analysis
+
+
+### Deprecations
+
+* `openprotein.models.folding`: use `openprotein.models.fold`. Deprecated since 0.19.0, removed in 0.20.0
+* `openprotein.models.foundational`: use `openprotein.models.foundation`. Deprecated since 0.19.0, removed in 0.20.0
+* `topk=` and `topp=` on `PoETModel.generate`, `PoET2Model.generate` and `request_generate_post`: use `top_k=` and `top_p=`. Deprecated since 0.19.0, removed in 0.20.0
+
+### Bug Fixes
+
+* **base:** keep the backend path when it has no trailing slash
+* **data:** refuse to read the rows of an assay that isn't ready
+* **embeddings:** name poet generate sampling args top_k and top_p
+* **embeddings:** send top_k and top_p in poet generate requests
+* **jobs:** say why a unit's output can't be read
+* **models:** leave the fit_svd reduction to the server unless given
+
 ## 0.18.2 (2026-11-24)
 
 

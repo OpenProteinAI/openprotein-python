@@ -11,11 +11,11 @@ import pytest
             ("check_inputs", "query_ids", "takes_list", "with_param"),
         ),
         (
-            "foundational.poet",
+            "foundation.poet",
             ("check_inputs", "prompt_id", "query_ids", "takes_list", "with_param"),
         ),
         (
-            "foundational.poet2",
+            "foundation.poet2",
             ("check_inputs", "prompt_id", "query_ids", "takes_list", "with_param"),
         ),
         ("estimators", ("as_dataset", "assay_id", "model_id")),
@@ -42,7 +42,7 @@ def test_deprecation_shims_export_no_helper_names_from_the_models_package():
 def test_download_workers_is_not_bound_in_the_jobs_module():
     import openprotein.jobs.jobs
 
-    assert "DOWNLOAD_WORKERS" not in vars(openprotein.jobs.jobs)
+    assert "_DOWNLOAD_WORKERS" not in vars(openprotein.jobs.jobs)
 
 
 def test_prompt_content_read_is_not_bound_in_the_stored_prompts_module():

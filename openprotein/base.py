@@ -71,6 +71,9 @@ _SAMPLING_PATHS = (
 # Refresh the access token this many seconds before it expires, to absorb
 # clock skew and request latency.
 _SKEW_SECONDS = 30
+
+#: Stored-byte reads run at once; also the connection pool size per host.
+_DOWNLOAD_WORKERS = 16
 _IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
 
 
@@ -185,6 +188,10 @@ class APISession(requests.Session):
             raise AuthError(
                 "Expected username and password. Or use environment variables `OPENPROTEIN_USERNAME` and `OPENPROTEIN_PASSWORD`. Or provide these variables (`username` and `password`) in ~/.openprotein/config.toml."
             )
+        # urljoin replaces the last path segment of a base without a trailing
+        # slash, so `.../api` would route every call outside `/api`.
+        if not backend.endswith("/"):
+            backend += "/"
         self._init_transport(backend, timeout)
 
         # Auth / refresh state. Initialised before any network call so that
@@ -219,7 +226,7 @@ class APISession(requests.Session):
             status_forcelist=[500, 502, 503, 504, 101, 104],
             raise_on_status=False,
         )
-        adapter = HTTPAdapter(max_retries=retry)
+        adapter = HTTPAdapter(max_retries=retry, pool_maxsize=_DOWNLOAD_WORKERS)
         for scheme in ("https://", "http://"):
             self.mount(scheme, adapter)
         model_retry = _ModelSubmissionRetry(
@@ -384,8 +391,16 @@ class APISession(requests.Session):
         self._expires_at = record.expires_at
         self._set_token(self._username, record.access_token)
 
-    def _refresh(self):
+    def _bearer_token(self) -> str | None:
+        return self.auth._token if isinstance(self.auth, BearerAuth) else None
+
+    def _refresh(self, stale: str | None = None):
         """Refresh the access token, serialized across threads and processes.
+
+        ``stale`` is the access token the caller found expired or rejected. If
+        the session now holds a different token, another thread has refreshed.
+        No token at all means another thread's re-login failed, so this one
+        tries again.
 
         Re-reads the store under the lock first: if another thread/process
         already rotated the token, adopt that instead of refreshing again
@@ -396,6 +411,9 @@ class APISession(requests.Session):
             self._token_store.lock(),
             _surface_server_warnings(),
         ):
+            current = self._bearer_token()
+            if stale is not None and current is not None and current != stale:
+                return
             record = self._token_store.load(self._identity)
             if (
                 record is not None
@@ -446,8 +464,10 @@ class APISession(requests.Session):
 
     def request(self, method: str, url: str, *args, **kwargs):
         kwargs.setdefault("timeout", self.timeout)
+        token = self._bearer_token()
         if self._should_refresh_proactively():
-            self._refresh()
+            self._refresh(token)
+            token = self._bearer_token()
 
         # Freeze the JSON body once so a reactive 401 retry resends the same
         # payload under the same idempotency key.
@@ -464,27 +484,34 @@ class APISession(requests.Session):
             and not self._refreshing
             and not self._legacy_mode
         ):
-            self._refresh()
+            response.close()
+            self._refresh(token)
             response = super().request(method, full_url, *args, **kwargs)
 
-        _warn_from_server(response)
+        # A streamed response holds its connection until closed, and the caller
+        # only gets to close the one returned.
+        try:
+            _warn_from_server(response)
 
-        if (js := kwargs.get("json")) and _total_size(js) > 1e6:
-            warnings.warn(
-                "The requested payload is >1MB. There might be some delays or issues in processing. If the request fails, please try again with smaller sizes."
-            )
+            if (js := kwargs.get("json")) and _total_size(js) > 1e6:
+                warnings.warn(
+                    "The requested payload is >1MB. There might be some delays or issues in processing. If the request fails, please try again with smaller sizes."
+                )
 
-        if "cloudfront" in response.headers.get("Server", "").lower():
-            if response.status_code in (502, 503):
-                raise CloudFrontError(
-                    f"We're experiencing a temporary backend issue via CloudFront. Please try again later. Error {response.status_code}."
-                )
-            elif response.status_code == 504:
-                raise TimeoutError(
-                    "Your request took too long to process likely due to it's size. Please try breaking it up into smaller requests if possible."
-                )
-        if not response.ok:
-            raise HTTPError(response)
+            if "cloudfront" in response.headers.get("Server", "").lower():
+                if response.status_code in (502, 503):
+                    raise CloudFrontError(
+                        f"We're experiencing a temporary backend issue via CloudFront. Please try again later. Error {response.status_code}."
+                    )
+                elif response.status_code == 504:
+                    raise TimeoutError(
+                        "Your request took too long to process likely due to it's size. Please try breaking it up into smaller requests if possible."
+                    )
+            if not response.ok:
+                raise HTTPError(response)
+        except BaseException:
+            response.close()
+            raise
         return response
 
 

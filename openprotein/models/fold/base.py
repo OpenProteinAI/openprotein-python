@@ -2,7 +2,6 @@
 
 import copy
 import warnings
-from collections.abc import Sequence
 from typing import Any
 
 from openprotein.align import MSAFuture
@@ -93,13 +92,9 @@ class StructurePredictionModel(Model):
     are sent where the model's params take them.
     """
 
-    def fold(
-        self,
-        complexes: Any,
-        templates: Sequence[Protein | Complex | Any] | None = None,
-        **params: Any,
-    ) -> futures.StructurePredictionFuture:
+    def fold(self, complexes: Any, **params: Any) -> futures.StructurePredictionFuture:
         """Predict structures of complexes (``batch/structures``)."""
+        templates = params.pop("templates", None)
         if not _is_serialized(complexes) and not isinstance(complexes, MSAFuture):
             entities = (
                 complexes if isinstance(complexes, (list, tuple)) else [complexes]

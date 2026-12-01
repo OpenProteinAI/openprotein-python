@@ -219,7 +219,7 @@ def test_a_sampled_prompt_reads_only_the_data_routes(mock_session):
 
     assert excinfo.value.status_code == 404
     assert [call.args[0] for call in mock_session.get.call_args_list] == [
-        f"v1/data/prompts/{PROMPT_ID}/download"
+        f"v1/data/prompts/{PROMPT_ID}/content"
     ]
 
 

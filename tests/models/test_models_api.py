@@ -278,16 +278,15 @@ class TestMethod:
         )
         assert mock_session.post.call_args.kwargs["json"] == {
             "sequences": ["MKTAYIAK"],
-            "reduction": "MEAN",
         }
 
-    def test_esm_embed_preserves_explicit_unpooled_reduction(self, mock_session):
+    def test_esm_embed_leaves_an_unpooled_reduction_to_the_server(self, mock_session):
         _respond(mock_session.get, METADATA)
         _respond(mock_session.post, JOB)
 
         ModelsAPI(mock_session).esm2.embed(sequences=["MKTAYIAK"], reduction=None)
 
-        assert mock_session.post.call_args.kwargs["json"]["reduction"] is None
+        assert "reduction" not in mock_session.post.call_args.kwargs["json"]
 
     def test_esm_logits_and_attn_submit_to_model_methods(self, mock_session):
         attn = {
@@ -328,8 +327,8 @@ class TestMethod:
         )
         assert mock_session.post.call_args.kwargs["json"] == {
             "sequences": ["MKTAYIAK"],
+            "use_query_structure_in_decoder": True,
             "prompt_id": "prompt-1",
-            "reduction": "MEAN",
         }
 
     def test_a_card_without_the_method_submits_nothing(self, mock_session):
@@ -477,12 +476,12 @@ class TestMethod:
         assert calls[0].kwargs["json"]["prompt_id"] == "prompt-1"
         assert calls[1].kwargs["json"]["prompt_id"] == "sample-job-1"
 
-    def test_a_verb_sends_its_params_as_given(self, model, mock_session):
+    def test_a_verb_leaves_a_none_param_out(self, model, mock_session):
         _respond(mock_session.post, JOB)
 
         model.embed(["MKTAYIAK"], seed=None)
 
-        assert mock_session.post.call_args.kwargs["json"]["seed"] is None
+        assert "seed" not in mock_session.post.call_args.kwargs["json"]
 
     def test_a_verb_keeps_a_given_seed(self, model, mock_session):
         _respond(mock_session.post, JOB)

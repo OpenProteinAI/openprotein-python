@@ -111,11 +111,11 @@ def test_an_msa_future_folds_its_seed_as_one_complex(models, models_session):
 
     with (
         patch(
-            "openprotein.models.folding.base.msa_future_to_complex",
+            "openprotein.models.fold.base.msa_future_to_complex",
             return_value=complex,
         ) as to_complex,
         patch(
-            "openprotein.models.folding.base.serialize_input",
+            "openprotein.models.fold.base.serialize_input",
             return_value=serialized,
         ) as serialize,
     ):
@@ -215,7 +215,8 @@ def test_boltz2_properties_are_sent_as_given(models, models_session):
     assert models_session.submitted[1]["properties"] == properties
 
 
-def test_boltz2_templates_become_template_queries(models, models_session):
+@pytest.mark.parametrize("handle", ["boltz2", "protenix", "protenix_v2"])
+def test_templates_become_template_queries(handle, models, models_session):
     protein = Protein(sequence="ARNDCQ")
     protein.msa = Protein.single_sequence_mode
     template = Protein(sequence="ARNDCQ")
@@ -223,7 +224,7 @@ def test_boltz2_templates_become_template_queries(models, models_session):
         np.zeros(template.coordinates.shape, dtype=np.float32)
     )
 
-    models.boltz2.fold(protein, templates=[template], random_seed=1)
+    getattr(models, handle).fold(protein, templates=[template], random_seed=1)
 
     assert models_session.submitted[1]["templates"] == [{"query_id": created_query(1)}]
     assert [name for name, _ in models_session.queries] == ["query.cif"]

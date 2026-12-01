@@ -213,10 +213,22 @@ class Assay(_Resource[AssayMetadata]):
         """
         Get all assay data.
 
+        A page after the first that fails to load ends the read, which
+        returns the rows read before it.
+
         Returns
         -------
         pd.DataFrame
             Dataframe containing all assay data.
+
+        Raises
+        ------
+        JobOutputsNotReady
+            If the assay isn't ready yet.
+        JobFailedException
+            If the job that makes the assay failed or was canceled.
+        APIError
+            If the first page fails to load.
         """
         step = self.page_size
 
@@ -231,6 +243,8 @@ class Assay(_Resource[AssayMetadata]):
                 num_returned = len(result)
                 offset += num_returned
             except APIError as exc:
+                if not results:
+                    raise
                 if verbose:
                     print(f"Failed to get results: {exc}")
                 return pd.concat(results)
@@ -244,7 +258,15 @@ class Assay(_Resource[AssayMetadata]):
         -------
         pd.DataFrame
             Dataframe containing the slice of assay data.
+
+        Raises
+        ------
+        JobOutputsNotReady
+            If the assay isn't ready yet.
+        JobFailedException
+            If the job that makes the assay failed or was canceled.
         """
+        self._require_ready()
         rows = []
         entries = api.assaydata_page_get(
             self.session, self.id, page_offset=0, page_size=1
@@ -274,7 +296,15 @@ class Assay(_Resource[AssayMetadata]):
         -------
         pd.DataFrame
             Dataframe containing the slice of assay data.
+
+        Raises
+        ------
+        JobOutputsNotReady
+            If the assay isn't ready yet.
+        JobFailedException
+            If the job that makes the assay failed or was canceled.
         """
+        self._require_ready()
         rows = []
         page_size = self.page_size
         for i in range(start, end, page_size):

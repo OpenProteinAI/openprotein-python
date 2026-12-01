@@ -1,18 +1,21 @@
 import hashlib
-import io
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
 
 import openprotein.jobs as jobs_package
-from openprotein.errors import APIError, JobFailedException, JobOutputsNotReady
-from openprotein.jobs import Future, JobStatus
+from openprotein.errors import (
+    APIError,
+    HTTPError,
+    JobFailedException,
+    JobOutputsNotReady,
+)
+from openprotein.jobs import Future, Job, JobStatus
 from openprotein.jobs import _api as jobs_wire
-from openprotein.jobs._storage import DirectArtifactStorage, verified_artifact
+from openprotein.jobs._storage import ContentStorage, verified_artifact
 from openprotein.jobs.jobs import JobsAPI, _JobOutput
 from openprotein.jobs.schemas import _UnitRecord
 
@@ -36,12 +39,6 @@ def test_a_future_has_no_iter_outputs():
     assert not hasattr(Future, "iter_outputs")
 
 
-def _jobs(session, storage):
-    jobs = JobsAPI(session)
-    jobs._storage = storage
-    return jobs
-
-
 def _page(entries, next_cursor=None):
     response = MagicMock(status_code=200)
     response.json.return_value = {"values": entries, "next_cursor": next_cursor}
@@ -54,10 +51,8 @@ def _entry(position, unit_id, value):
 
 def _reference(payload, codec=None):
     return {
-        "uri": "s3://private/object",
         "byte_length": len(payload),
         "sha256": hashlib.sha256(payload).hexdigest(),
-        "s3_checksum": "checksum",
         "codec": codec,
     }
 
@@ -82,17 +77,16 @@ def test_output_page_forwards_cursor_and_limit():
     )
 
 
-def test_inline_outputs_are_lazy_ordered_and_do_not_touch_storage():
+def test_inline_outputs_are_lazy_ordered_and_make_no_content_request():
     session = MagicMock()
     session.get.side_effect = [
         _page([_entry(0, "same", {"inline": 1})], "next"),
         _page([_entry(1, "same", {"inline": 2})]),
     ]
-    storage = MemoryStorage(b"")
-    iterator = _jobs(session, storage)._iter_job_outputs("job", "score")
+    iterator = JobsAPI(session)._iter_job_outputs("job", "score")
     session.get.assert_not_called()
     assert list(iterator) == [_JobOutput(0, "same", 1), _JobOutput(1, "same", 2)]
-    assert storage.reads == 0
+    assert session.get.call_count == 2
     assert session.get.call_args_list[1].kwargs["params"] == {"cursor": "next"}
 
 
@@ -104,15 +98,114 @@ def test_inline_values_come_back_as_stored(inline):
     assert output.value == inline
 
 
-def test_artifact_reads_directly_and_verifies_full_content():
-    payload = b">query\nACGT\n"
+def _content(*chunks):
+    response = MagicMock(status_code=200)
+    response.__enter__.return_value = response
+    response.iter_content.return_value = iter(chunks)
+    return response
+
+
+def _session_serving(page, content):
+    """A session answering the page read, then every content read with `content`."""
     session = MagicMock()
-    session.get.return_value = _page([_entry(3, "u3", {"ref": _reference(payload)})])
-    storage = MemoryStorage(payload)
-    (entry,) = _jobs(session, storage)._iter_job_outputs("job", "msa")
+    session.get.side_effect = lambda path, **kwargs: (
+        content() if path.endswith("/content") else page
+    )
+    return session
+
+
+def test_ref_bytes_are_read_from_the_content_route_and_verified():
+    payload = b">query\nACGT\n"
+    page = _page([_entry(3, "u3", {"ref": _reference(payload)})])
+    session = _session_serving(page, lambda: _content(payload[:5], payload[5:]))
+    (entry,) = JobsAPI(session)._iter_job_outputs("job", "msa")
     assert entry.value == payload
-    assert storage.reads == 1
-    session.get.assert_called_once_with("v1/data/results/job/msa")
+    assert [c.args[0] for c in session.get.call_args_list] == [
+        "v1/data/results/job/msa",
+        "v1/data/results/job/msa/3/content",
+    ]
+    assert session.get.call_args_list[1].kwargs == {"stream": True}
+
+
+def test_a_position_read_reads_the_content_route_of_that_position():
+    payload = b"bytes"
+    session = MagicMock()
+    entry = _entry(2, "u2", {"ref": _reference(payload)})
+    session.get.side_effect = lambda path, **kwargs: (
+        _content(payload)
+        if path.endswith("/content")
+        else MagicMock(status_code=200, json=lambda: entry)
+    )
+    assert JobsAPI(session)._get_job_output("job", 2, "out").value == payload
+    assert session.get.call_args_list[-1].args == ("v1/data/results/job/out/2/content",)
+
+
+def test_default_output_reads_use_the_output_the_page_names():
+    payload = b"bytes"
+    page = _page([_entry(0, "u0", {"ref": _reference(payload)})])
+    page.json.return_value["output"] = "embeddings"
+    session = _session_serving(page, lambda: _content(payload))
+    (entry,) = JobsAPI(session)._iter_job_outputs("job", None)
+    assert entry.value == payload
+    assert session.get.call_args_list[-1].args == (
+        "v1/data/results/job/embeddings/0/content",
+    )
+
+
+def test_a_ref_in_a_page_that_names_no_output_is_rejected():
+    page = _page([_entry(0, "u0", {"ref": _reference(b"x")})])
+    session = _session_serving(page, lambda: _content(b"x"))
+    with pytest.raises(ValueError, match="do not name their output"):
+        list(JobsAPI(session)._iter_job_outputs("job", None))
+
+
+@pytest.mark.parametrize("served", [b"short", b"much longer than declared", b"wrong!!"])
+def test_content_that_differs_from_its_ref_is_rejected(served):
+    declared = b"exact!!"
+    page = _page([_entry(0, "u0", {"ref": _reference(declared)})])
+    session = _session_serving(page, lambda: _content(served))
+    with pytest.raises(ValueError, match="does not match"):
+        list(JobsAPI(session)._iter_job_outputs("job", "out"))
+
+
+@pytest.mark.parametrize("status_code", [404, 409])
+def test_a_failed_content_request_raises_the_sessions_http_error(status_code):
+    payload = b"bytes"
+    page = _page([_entry(0, "u0", {"ref": _reference(payload)})])
+    failed = HTTPError(MagicMock(status_code=status_code, text="no", url="u"))
+
+    def get(path, **kwargs):
+        if path.endswith("/content"):
+            raise failed
+        return page
+
+    session = MagicMock()
+    session.get.side_effect = get
+    with pytest.raises(HTTPError) as error:
+        list(JobsAPI(session)._iter_job_outputs("job", "out"))
+    assert error.value.status_code == status_code
+
+
+def test_content_longer_than_its_ref_aborts_and_closes_the_stream():
+    declared = b"exact"
+    page = _page([_entry(0, "u0", {"ref": _reference(declared)})])
+    response = _content(declared, b"extra", b"never read")
+    session = _session_serving(page, lambda: response)
+    with pytest.raises(ValueError, match="does not match"):
+        list(JobsAPI(session)._iter_job_outputs("job", "out"))
+    response.__exit__.assert_called_once()
+
+
+def test_content_storage_uses_the_given_session_and_closes_the_stream():
+    session = MagicMock()
+    response = session.get.return_value
+    response.__enter__.return_value = response
+    response.iter_content.return_value = iter([b"con", b"tents"])
+    storage = ContentStorage(session, "v1/x/content", chunk_size=3)
+    assert b"".join(storage.iter_bytes({})) == b"contents"
+    session.get.assert_called_once_with("v1/x/content", stream=True)
+    response.iter_content.assert_called_once_with(chunk_size=3)
+    response.__exit__.assert_called_once()
 
 
 @pytest.mark.parametrize(
@@ -142,6 +235,62 @@ def test_incomplete_output_fails_without_polling():
     assert isinstance(raised.value, APIError)
     assert str(raised.value) == "output 'embeddings' of job job is not complete yet"
     session.get.assert_called_once_with("v1/data/results/job/embeddings")
+
+
+def _read_error(status, content):
+    response = requests.Response()
+    response.status_code = status
+    response.url = "v1/data/results/job/embeddings/0"
+    response._content = content
+    return HTTPError(response)
+
+
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        (b'{"detail": "unit 0 of job job is FAILURE"}', "unit 0 of job job is FAILURE"),
+        (b"conflict", "unit 0 of job job is not complete yet"),
+        (b'{"detail": null}', "unit 0 of job job is not complete yet"),
+        (b'{"detail": ""}', "unit 0 of job job is not complete yet"),
+    ],
+    ids=["detail", "non-json", "null-detail", "empty-detail"],
+)
+def test_a_refused_unit_output_read_raises_not_ready(content, message):
+    session = MagicMock()
+    session.get.side_effect = _read_error(409, content)
+    with pytest.raises(JobOutputsNotReady) as raised:
+        jobs_wire.job_output_get(session, "job", "embeddings", 0)
+    assert str(raised.value) == message
+    assert isinstance(raised.value.__cause__, HTTPError)
+    session.get.assert_called_once_with("v1/data/results/job/embeddings/0")
+
+
+@pytest.mark.parametrize("status", [404, 500])
+def test_a_unit_output_read_preserves_non_conflict_errors(status):
+    session = MagicMock()
+    error = _read_error(status, b"read failed")
+    session.get.side_effect = error
+    with pytest.raises(HTTPError) as raised:
+        jobs_wire.job_output_get(session, "job", "embeddings", 0)
+    assert raised.value is error
+
+
+def test_a_position_read_of_a_failed_unit_raises_not_ready_without_refresh():
+    session = MagicMock()
+    session.get.side_effect = _read_error(
+        409, b'{"detail": "unit 0 of job job is FAILURE"}'
+    )
+    job = Job.model_validate(
+        {
+            "job_id": "job",
+            "job_type": "/models/esm2_t33_650M_UR50D/batch/embeddings",
+            "status": "RUNNING",
+            "created_date": "2026-09-05T08:00:00Z",
+        }
+    )
+    with pytest.raises(JobOutputsNotReady, match="^unit 0 of job job is FAILURE$"):
+        Future(session, job).get_item(0, output="embeddings")
+    session.get.assert_called_once_with("v1/data/results/job/embeddings/0")
 
 
 def _unit_record(position, state="SUCCESS"):
@@ -175,53 +324,8 @@ def test_iter_job_units_yields_unit_records_paginated_by_position():
     session.get.assert_any_call("v1/jobs/job/units", params={"after_position": 5})
 
 
-def test_storage_reads_the_ref_uri_and_closes_stream():
-    client = MagicMock()
-    client.get_object.return_value = {"Body": io.BytesIO(b"contents")}
-    reference = _reference(b"contents")
-    assert (
-        b"".join(DirectArtifactStorage(client, chunk_size=3).iter_bytes(reference))
-        == b"contents"
-    )
-    client.get_object.assert_called_once_with(Bucket="private", Key="object")
-    assert client.get_object.return_value["Body"].closed
-
-
-def test_signed_download_does_not_use_platform_session_or_headers():
-    assert "Authorization" not in DirectArtifactStorage().http.headers
-    http = MagicMock()
-    response = http.get.return_value
-    response.__enter__.return_value = response
-    response.iter_content.return_value = iter([b"data"])
-    storage = DirectArtifactStorage(http=http)
-    reference = {"download_url": "https://storage.example/signed"}
-    assert b"".join(storage.iter_bytes(reference)) == b"data"
-    http.get.assert_called_once_with(
-        "https://storage.example/signed", stream=True, timeout=180
-    )
-
-
-def test_ref_download_url_is_used_with_no_aws_client():
-    payload = b">query\nACGT\n"
-    response = MagicMock()
-    response.__enter__.return_value = response
-    response.iter_content.return_value = iter(
-        [payload[start : start + 4] for start in range(0, len(payload), 4)]
-    )
-    reference = _reference(payload) | {"download_url": "https://storage.example/signed"}
-    del reference["uri"]
-    session = MagicMock()
-    session.get.return_value = _page([_entry(0, "u0", {"ref": reference})])
-    with patch.object(requests.Session, "get", return_value=response) as get:
-        (entry,) = JobsAPI(session)._iter_job_outputs("job", "msa")
-    assert entry.value == payload
-    get.assert_called_once_with(
-        "https://storage.example/signed", stream=True, timeout=180
-    )
-
-
-class SlowStorage:
-    """Serves each reference's payload, slower for earlier positions."""
+class _SlowContent:
+    """Serves each content read slower for earlier positions."""
 
     def __init__(self, delays):
         self.delays = delays
@@ -229,60 +333,35 @@ class SlowStorage:
         self.most = 0
         self.lock = threading.Lock()
 
-    def iter_bytes(self, reference):
+    def get(self, path, **kwargs):
+        position = int(path.split("/")[-2])
         with self.lock:
             self.running += 1
             self.most = max(self.most, self.running)
-        time.sleep(self.delays[reference["uri"]])
+        time.sleep(self.delays[position])
         with self.lock:
             self.running -= 1
-        yield reference["uri"].encode()
+        return _content(str(position).encode())
 
 
 def test_ref_outputs_download_concurrently_and_arrive_in_position_order():
     count = 40
-    uris = [f"s3://private/{position}" for position in range(count)]
     entries = [
-        _entry(
-            position, f"u{position}", {"ref": _reference(uri.encode()) | {"uri": uri}}
-        )
-        for position, uri in enumerate(uris)
+        _entry(position, f"u{position}", {"ref": _reference(str(position).encode())})
+        for position in range(count)
     ]
+    pages = iter([_page(entries[:25], "next"), _page(entries[25:])])
+    slow = _SlowContent([0.02 * (count - i) / count for i in range(count)])
     session = MagicMock()
-    session.get.side_effect = [_page(entries[:25], "next"), _page(entries[25:])]
-    storage = SlowStorage(
-        {uri: 0.02 * (count - i) / count for i, uri in enumerate(uris)}
+    session.get.side_effect = lambda path, **kwargs: (
+        slow.get(path) if path.endswith("/content") else next(pages)
     )
-    outputs = list(_jobs(session, storage)._iter_job_outputs("job", "embeddings"))
+    outputs = list(JobsAPI(session)._iter_job_outputs("job", "embeddings"))
     assert [output.position for output in outputs] == list(range(count))
-    assert [output.value for output in outputs] == [uri.encode() for uri in uris]
-    assert storage.most > 1
-
-
-def test_signed_download_retries_object_storage_5xx():
-    requests_seen = []
-
-    class Flaky(BaseHTTPRequestHandler):
-        def do_GET(self):
-            requests_seen.append(self.path)
-            status, body = (500, b"") if len(requests_seen) == 1 else (200, b"data")
-            self.send_response(status)
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *args):
-            pass
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Flaky)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        url = f"http://127.0.0.1:{server.server_port}/signed"
-        data = b"".join(DirectArtifactStorage().iter_bytes({"download_url": url}))
-    finally:
-        server.shutdown()
-    assert data == b"data"
-    assert requests_seen == ["/signed", "/signed"]
+    assert [output.value for output in outputs] == [
+        str(position).encode() for position in range(count)
+    ]
+    assert slow.most > 1
 
 
 def _emitted_page(entries, next_cursor, complete=False):
@@ -348,7 +427,9 @@ def test_a_failed_emitted_item_raises_with_its_error():
 def test_an_invalid_output_position_is_a_value_error(position):
     with pytest.raises(ValueError, match="nonnegative integer"):
         JobsAPI(MagicMock())._decode_job_output(
-            "job", {"position": position, "unit_id": "u", "value": {"inline": 1}}
+            "job",
+            "out",
+            {"position": position, "unit_id": "u", "value": {"inline": 1}},
         )
 
 

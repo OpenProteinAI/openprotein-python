@@ -150,6 +150,39 @@ def test_request_generate_post_with_query_id_list(mock_session: MagicMock):
     assert kwargs["json"]["use_query_structure_in_decoder"] is False
 
 
+@pytest.mark.parametrize("model_id", ["poet", "poet-2"])
+def test_request_generate_post_sends_top_k_and_top_p(
+    mock_session: MagicMock, model_id: str
+):
+    mock_session.post.return_value.json.return_value = {
+        "job_id": "job-123",
+        "status": JobStatus.PENDING,
+        "job_type": JobType.poet_generate,
+        "created_date": "2023-01-01T00:00:00",
+    }
+
+    api.request_generate_post(
+        session=mock_session,
+        model_id=model_id,
+        num_samples=4,
+        top_k=5,
+        top_p=0.9,
+        random_seed=7,
+        prompt_id="prompt-1",
+    )
+
+    _, kwargs = mock_session.post.call_args
+    assert kwargs["json"] == {
+        "n_sequences": 4,
+        "temperature": 1.0,
+        "maxlen": 1000,
+        "top_k": 5,
+        "top_p": 0.9,
+        "seed": 7,
+        "prompt_id": "prompt-1",
+    }
+
+
 def test_request_generate_post_rejects_query_id_list_for_poet(mock_session: MagicMock):
     """poet v1 does not support query_id in generation (including list form)."""
     with pytest.raises(
@@ -159,4 +192,30 @@ def test_request_generate_post_rejects_query_id_list_for_poet(mock_session: Magi
             session=mock_session,
             model_id="poet",
             query_id=["q-1"],
+        )
+
+
+def test_request_generate_post_takes_topk_and_topp_as_top_k_and_top_p(
+    mock_session: MagicMock,
+):
+    mock_session.post.return_value.json.return_value = {
+        "job_id": "job-123",
+        "status": JobStatus.PENDING,
+        "job_type": JobType.poet_generate,
+        "created_date": "2023-01-01T00:00:00",
+    }
+    with pytest.warns(FutureWarning, match=r"topk=.*0\.19\.0.*0\.20\.0") as record:
+        api.request_generate_post(
+            session=mock_session, model_id="poet", topk=5, topp=0.9
+        )
+    assert {w.filename for w in record} == {__file__}
+    _, kwargs = mock_session.post.call_args
+    assert (kwargs["json"]["top_k"], kwargs["json"]["top_p"]) == (5, 0.9)
+    assert not {"topk", "topp"} & set(kwargs["json"])
+
+
+def test_request_generate_post_rejects_both_top_p_and_topp(mock_session: MagicMock):
+    with pytest.warns(FutureWarning), pytest.raises(TypeError, match="not both"):
+        api.request_generate_post(
+            session=mock_session, model_id="poet", top_p=0.9, topp=0.8
         )

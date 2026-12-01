@@ -3,13 +3,15 @@ import os
 import stat
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
 
+from openprotein import base
 from openprotein.auth_store import TokenRecord, TokenStore
-from openprotein.base import APISession, BearerAuth
+from openprotein.base import APISession, BearerAuth, CloudFrontError
 from openprotein.errors import AuthError, HTTPError
 
 
@@ -140,6 +142,20 @@ def test_login_uses_new_endpoint_with_delivery_header(isolated_store):
     assert session.auth._token == "access-1"
     assert session._refresh_token == "refresh-1"
     assert session._legacy_mode is False
+
+
+def test_a_backend_without_a_trailing_slash_keeps_its_path(isolated_store):
+    login_resp = _resp(
+        json_body={"access_token": "a", "refresh_token": "r", "expires_in": 900}
+    )
+    with patch.object(APISession, "post", return_value=login_resp) as post:
+        session = APISession("user@x.com", "pw", backend="https://test-backend/api")
+
+    assert session.backend == "https://test-backend/api/"
+    assert post.call_args.args == ("https://test-backend/api/v1/auth/login",)
+    assert session._identity == TokenStore().identity(
+        "https://test-backend/api/", "user@x.com"
+    )
 
 
 def test_login_persists_refresh_token_to_store(isolated_store):
@@ -493,6 +509,157 @@ def test_legacy_mode_does_not_refresh_on_401(isolated_store):
     with patch.object(requests.Session, "request", return_value=unauth):
         with pytest.raises(HTTPError):
             session.request("GET", "v1/some/endpoint")
+
+
+def test_a_rejected_response_is_closed_before_the_refresh(isolated_store):
+    session = _logged_in_session(isolated_store)
+    session._expires_at = time.time() + 10_000
+    first = _resp(status=401)
+    closed_at_refresh = []
+
+    with (
+        patch.object(
+            APISession,
+            "_refresh",
+            side_effect=lambda *_: closed_at_refresh.append(first.close.called),
+        ),
+        patch.object(
+            requests.Session, "request", side_effect=[first, _resp(status=200)]
+        ),
+    ):
+        session.request("GET", "v1/some/endpoint", stream=True)
+
+    assert closed_at_refresh == [True]
+
+
+@pytest.mark.parametrize(
+    ("status", "server", "error"),
+    [
+        (502, "CloudFront", CloudFrontError),
+        (504, "CloudFront", base.TimeoutError),
+        (404, "", HTTPError),
+    ],
+)
+def test_a_response_raised_as_an_error_is_closed(isolated_store, status, server, error):
+    session = _logged_in_session(isolated_store)
+    session._expires_at = time.time() + 10_000
+    failed = _resp(status=status)
+    failed.headers = {"Server": server}
+
+    with (
+        patch.object(requests.Session, "request", return_value=failed),
+        pytest.raises(error),
+    ):
+        session.request("GET", "v1/some/endpoint", stream=True)
+
+    failed.close.assert_called_once()
+
+
+def _refreshing_backend(rejected_until_refresh: bool):
+    """Fake transport: one refresh rotates to ``access-2``, a GET with the
+    first token gets 401 when ``rejected_until_refresh``."""
+    refreshes = []
+
+    def request(method, url, **kwargs):
+        if url.endswith("v1/auth/refresh"):
+            refreshes.append(url)
+            return _resp(
+                json_body={
+                    "access_token": "access-2",
+                    "refresh_token": f"refresh-{len(refreshes) + 1}",
+                    "expires_in": 900,
+                }
+            )
+        if rejected_until_refresh and not refreshes:
+            return _resp(status=401)
+        return _resp(status=200)
+
+    return request, refreshes
+
+
+def test_concurrent_rejections_of_one_token_refresh_once(isolated_store):
+    session = _logged_in_session(isolated_store)
+    session._expires_at = time.time() + 10_000
+    send, refreshes = _refreshing_backend(rejected_until_refresh=True)
+    both_sent = threading.Barrier(2)
+
+    def rejected_after_both_sent(method, url, **kwargs):
+        response = send(method, url, **kwargs)
+        if response.status_code == 401:
+            both_sent.wait(timeout=5)
+        return response
+
+    with (
+        patch.object(requests.Session, "request", side_effect=rejected_after_both_sent),
+        ThreadPoolExecutor(2) as pool,
+    ):
+        statuses = list(
+            pool.map(
+                lambda n: session.request("GET", f"v1/item/{n}").status_code, (0, 1)
+            )
+        )
+
+    assert statuses == [200, 200]
+    assert len(refreshes) == 1
+    assert session.auth._token == "access-2"
+
+
+def test_concurrent_rejections_after_a_failed_relogin_raise_auth_errors(
+    isolated_store,
+):
+    session = _logged_in_session(isolated_store)
+    session._expires_at = time.time() + 10_000
+    both_sent = threading.Barrier(2)
+    sent = set()
+
+    def everything_rejected(method, url, **kwargs):
+        if not url.startswith(f"{BACKEND}v1/auth/") and url not in sent:
+            sent.add(url)
+            both_sent.wait(timeout=5)
+        return _resp(status=401)
+
+    def read(n):
+        try:
+            session.request("GET", f"v1/item/{n}")
+        except Exception as e:
+            return type(e)
+
+    with (
+        patch.object(requests.Session, "request", side_effect=everything_rejected),
+        ThreadPoolExecutor(2) as pool,
+    ):
+        errors = list(pool.map(read, (0, 1)))
+
+    assert errors == [AuthError, AuthError]
+
+
+def test_concurrent_proactive_refreshes_of_one_token_refresh_once(isolated_store):
+    session = _logged_in_session(isolated_store, expires_in=5)
+    send, refreshes = _refreshing_backend(rejected_until_refresh=False)
+    both_due = threading.Barrier(2)
+    due = session._should_refresh_proactively
+
+    def due_after_both_checked():
+        result = due()
+        if result:
+            both_due.wait(timeout=5)
+        return result
+
+    with (
+        patch.object(
+            session, "_should_refresh_proactively", side_effect=due_after_both_checked
+        ),
+        patch.object(requests.Session, "request", side_effect=send),
+        ThreadPoolExecutor(2) as pool,
+    ):
+        statuses = list(
+            pool.map(
+                lambda n: session.request("GET", f"v1/item/{n}").status_code, (0, 1)
+            )
+        )
+
+    assert statuses == [200, 200]
+    assert len(refreshes) == 1
 
 
 def test_refreshing_guard_is_thread_local(isolated_store):

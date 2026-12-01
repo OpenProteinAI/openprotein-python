@@ -651,7 +651,30 @@
     "type": "object"
    }
   },
+  "ablang2/single-site/scores": {
+   "outputs": [
+    "score"
+   ],
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "base_sequence": {
+      "description": "Sequence whose single substitutions are scored.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "base_sequence"
+    ],
+    "type": "object"
+   }
+  },
   "alphaflow-md-base-v1/batch/structures": {
+   "outputs": [
+    "structures",
+    "plddt",
+    "confidence"
+   ],
    "params": {
     "$defs": {
      "FlowReference": {
@@ -702,11 +725,11 @@
         ],
         "description": "Unique chain identifier(s); a list for identical chains."
        },
-       "sequence": {
-        "type": "string"
-       },
        "msa_id": {
         "format": "uuid",
+        "type": "string"
+       },
+       "sequence": {
         "type": "string"
        }
       },
@@ -730,20 +753,18 @@
       },
       "type": "array"
      },
-     "reference_structures": {
+     "msa_subsample": {
       "anyOf": [
        {
-        "items": {
-         "$ref": "#/$defs/FlowReference"
-        },
-        "type": "array"
+        "minimum": 2,
+        "type": "integer"
        },
        {
         "type": "null"
        }
       ],
       "default": null,
-      "description": "Reference structures to use as templates, one per complex in complex order; null samples without a reference."
+      "description": "Caps the MSA depth the model reads; null keeps the checkpoint's default."
      },
      "num_samples": {
       "default": 1,
@@ -759,50 +780,6 @@
       "minimum": 1,
       "type": "integer"
      },
-     "tmax": {
-      "default": 1.0,
-      "description": "Noise level the flow starts from, in (0, 1].",
-      "exclusiveMinimum": 0,
-      "maximum": 1,
-      "type": "number"
-     },
-     "msa_subsample": {
-      "anyOf": [
-       {
-        "minimum": 2,
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "description": "Caps the MSA depth the model reads; null keeps the checkpoint's default."
-     },
-     "self_cond": {
-      "anyOf": [
-       {
-        "type": "boolean"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "description": "Feed each step's prediction back in as the next step's input; null uses the checkpoint's default."
-     },
-     "resample": {
-      "anyOf": [
-       {
-        "type": "boolean"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "description": "Redraw the MSA clusters for each conformation; null uses the checkpoint's default."
-     },
      "random_seed": {
       "anyOf": [
        {
@@ -816,20 +793,66 @@
       ],
       "default": null,
       "description": "Random seed; null for a random seed."
+     },
+     "reference_structures": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/$defs/FlowReference"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Reference structures to use as templates, one per complex in complex order; null samples without a reference."
+     },
+     "resample": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Redraw the MSA clusters for each conformation; null uses the checkpoint's default."
+     },
+     "self_cond": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Feed each step's prediction back in as the next step's input; null uses the checkpoint's default."
+     },
+     "tmax": {
+      "default": 1.0,
+      "description": "Noise level the flow starts from, in (0, 1].",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "type": "number"
      }
     },
     "required": [
      "complexes"
     ],
     "type": "object"
-   },
-   "outputs": [
-    "structures",
-    "plddt",
-    "confidence"
-   ]
+   }
   },
   "alphaflow-md-distilled-v1/batch/structures": {
+   "outputs": [
+    "structures",
+    "plddt",
+    "confidence"
+   ],
    "params": {
     "$defs": {
      "FlowReference": {
@@ -880,11 +903,11 @@
         ],
         "description": "Unique chain identifier(s); a list for identical chains."
        },
-       "sequence": {
-        "type": "string"
-       },
        "msa_id": {
         "format": "uuid",
+        "type": "string"
+       },
+       "sequence": {
         "type": "string"
        }
       },
@@ -908,20 +931,18 @@
       },
       "type": "array"
      },
-     "reference_structures": {
+     "msa_subsample": {
       "anyOf": [
        {
-        "items": {
-         "$ref": "#/$defs/FlowReference"
-        },
-        "type": "array"
+        "minimum": 2,
+        "type": "integer"
        },
        {
         "type": "null"
        }
       ],
       "default": null,
-      "description": "Reference structures to use as templates, one per complex in complex order; null samples without a reference."
+      "description": "Caps the MSA depth the model reads; null keeps the checkpoint's default."
      },
      "num_samples": {
       "default": 1,
@@ -937,50 +958,6 @@
       "minimum": 1,
       "type": "integer"
      },
-     "tmax": {
-      "default": 1.0,
-      "description": "Noise level the flow starts from, in (0, 1].",
-      "exclusiveMinimum": 0,
-      "maximum": 1,
-      "type": "number"
-     },
-     "msa_subsample": {
-      "anyOf": [
-       {
-        "minimum": 2,
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "description": "Caps the MSA depth the model reads; null keeps the checkpoint's default."
-     },
-     "self_cond": {
-      "anyOf": [
-       {
-        "type": "boolean"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "description": "Feed each step's prediction back in as the next step's input; null uses the checkpoint's default."
-     },
-     "resample": {
-      "anyOf": [
-       {
-        "type": "boolean"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "description": "Redraw the MSA clusters for each conformation; null uses the checkpoint's default."
-     },
      "random_seed": {
       "anyOf": [
        {
@@ -994,18 +971,59 @@
       ],
       "default": null,
       "description": "Random seed; null for a random seed."
+     },
+     "reference_structures": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/$defs/FlowReference"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Reference structures to use as templates, one per complex in complex order; null samples without a reference."
+     },
+     "resample": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Redraw the MSA clusters for each conformation; null uses the checkpoint's default."
+     },
+     "self_cond": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Feed each step's prediction back in as the next step's input; null uses the checkpoint's default."
+     },
+     "tmax": {
+      "default": 1.0,
+      "description": "Noise level the flow starts from, in (0, 1].",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "type": "number"
      }
     },
     "required": [
      "complexes"
     ],
     "type": "object"
-   },
-   "outputs": [
-    "structures",
-    "plddt",
-    "confidence"
-   ]
+   }
   },
   "alphafold2/batch/structures": {
    "outputs": [
@@ -1124,6 +1142,9 @@
    }
   },
   "bioemu-v1-1/batch/structures": {
+   "outputs": [
+    "structures"
+   ],
    "params": {
     "$defs": {
      "MsaProteinChain": {
@@ -1162,9 +1183,6 @@
         ],
         "description": "Unique chain identifier(s); a list for identical chains."
        },
-       "sequence": {
-        "type": "string"
-       },
        "msa_id": {
         "anyOf": [
          {
@@ -1176,6 +1194,9 @@
          }
         ],
         "default": null
+       },
+       "sequence": {
+        "type": "string"
        }
       },
       "required": [
@@ -1197,12 +1218,6 @@
       },
       "type": "array"
      },
-     "num_samples": {
-      "default": 1,
-      "description": "Conformations to sample per complex.",
-      "minimum": 1,
-      "type": "integer"
-     },
      "denoiser": {
       "default": "dpm",
       "description": "Sampler for the reverse diffusion.",
@@ -1217,6 +1232,12 @@
       "default": true,
       "description": "Drop samples that fail BioEmu's physicality checks, so a complex can come back with fewer models.",
       "type": "boolean"
+     },
+     "num_samples": {
+      "default": 1,
+      "description": "Conformations to sample per complex.",
+      "minimum": 1,
+      "type": "integer"
      },
      "random_seed": {
       "anyOf": [
@@ -1237,10 +1258,7 @@
      "complexes"
     ],
     "type": "object"
-   },
-   "outputs": [
-    "structures"
-   ]
+   }
   },
   "boltz-1/batch/structures": {
    "outputs": [
@@ -1806,7 +1824,7 @@
        }
       ],
       "default": null,
-      "description": "Random seed. Not used yet by this model, so runs are not reproducible."
+      "description": "Random seed; null for a random seed."
      },
      "step_scale": {
       "default": 1.638,
@@ -2389,7 +2407,7 @@
        }
       ],
       "default": null,
-      "description": "Random seed. Not used yet by this model, so runs are not reproducible."
+      "description": "Random seed; null for a random seed."
      },
      "step_scale": {
       "default": 1.638,
@@ -3141,7 +3159,7 @@
        }
       ],
       "default": null,
-      "description": "Random seed. Not used yet by this model, so runs are not reproducible."
+      "description": "Random seed; null for a random seed."
      },
      "step_scale": {
       "default": 1.638,
@@ -3463,6 +3481,24 @@
     "type": "object"
    }
   },
+  "esm1b_t33_650M_UR50S/single-site/scores": {
+   "outputs": [
+    "score"
+   ],
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "base_sequence": {
+      "description": "Sequence whose single substitutions are scored.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "base_sequence"
+    ],
+    "type": "object"
+   }
+  },
   "esm1v_t33_650M_UR90S_1/batch/attn": {
    "outputs": [
     "attn"
@@ -3556,6 +3592,24 @@
     },
     "required": [
      "sequences"
+    ],
+    "type": "object"
+   }
+  },
+  "esm1v_t33_650M_UR90S_1/single-site/scores": {
+   "outputs": [
+    "score"
+   ],
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "base_sequence": {
+      "description": "Sequence whose single substitutions are scored.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "base_sequence"
     ],
     "type": "object"
    }
@@ -3657,6 +3711,24 @@
     "type": "object"
    }
   },
+  "esm1v_t33_650M_UR90S_2/single-site/scores": {
+   "outputs": [
+    "score"
+   ],
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "base_sequence": {
+      "description": "Sequence whose single substitutions are scored.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "base_sequence"
+    ],
+    "type": "object"
+   }
+  },
   "esm1v_t33_650M_UR90S_3/batch/attn": {
    "outputs": [
     "attn"
@@ -3750,6 +3822,24 @@
     },
     "required": [
      "sequences"
+    ],
+    "type": "object"
+   }
+  },
+  "esm1v_t33_650M_UR90S_3/single-site/scores": {
+   "outputs": [
+    "score"
+   ],
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "base_sequence": {
+      "description": "Sequence whose single substitutions are scored.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "base_sequence"
     ],
     "type": "object"
    }
@@ -3851,6 +3941,24 @@
     "type": "object"
    }
   },
+  "esm1v_t33_650M_UR90S_4/single-site/scores": {
+   "outputs": [
+    "score"
+   ],
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "base_sequence": {
+      "description": "Sequence whose single substitutions are scored.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "base_sequence"
+    ],
+    "type": "object"
+   }
+  },
   "esm1v_t33_650M_UR90S_5/batch/attn": {
    "outputs": [
     "attn"
@@ -3944,6 +4052,24 @@
     },
     "required": [
      "sequences"
+    ],
+    "type": "object"
+   }
+  },
+  "esm1v_t33_650M_UR90S_5/single-site/scores": {
+   "outputs": [
+    "score"
+   ],
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "base_sequence": {
+      "description": "Sequence whose single substitutions are scored.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "base_sequence"
     ],
     "type": "object"
    }
@@ -4869,6 +4995,11 @@
    }
   },
   "esmflow-md-base-v1/batch/structures": {
+   "outputs": [
+    "structures",
+    "plddt",
+    "confidence"
+   ],
    "params": {
     "$defs": {
      "FlowReference": {
@@ -4944,6 +5075,34 @@
       },
       "type": "array"
      },
+     "num_samples": {
+      "default": 1,
+      "description": "Conformations to sample per complex.",
+      "maximum": 250,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "num_steps": {
+      "default": 10,
+      "description": "Number of flow steps.",
+      "maximum": 100,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "random_seed": {
+      "anyOf": [
+       {
+        "maximum": 2147483647,
+        "minimum": 0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Random seed; null for a random seed."
+     },
      "reference_structures": {
       "anyOf": [
        {
@@ -4959,27 +5118,6 @@
       "default": null,
       "description": "Reference structures to use as templates, one per complex in complex order; null samples without a reference."
      },
-     "num_samples": {
-      "default": 1,
-      "description": "Conformations to sample per complex.",
-      "maximum": 250,
-      "minimum": 1,
-      "type": "integer"
-     },
-     "num_steps": {
-      "default": 10,
-      "description": "Number of flow steps.",
-      "maximum": 100,
-      "minimum": 1,
-      "type": "integer"
-     },
-     "tmax": {
-      "default": 1.0,
-      "description": "Noise level the flow starts from, in (0, 1].",
-      "exclusiveMinimum": 0,
-      "maximum": 1,
-      "type": "number"
-     },
      "self_cond": {
       "anyOf": [
        {
@@ -4992,33 +5130,26 @@
       "default": null,
       "description": "Feed each step's prediction back in as the next step's input; null uses the checkpoint's default."
      },
-     "random_seed": {
-      "anyOf": [
-       {
-        "maximum": 2147483647,
-        "minimum": 0,
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "description": "Random seed; null for a random seed."
+     "tmax": {
+      "default": 1.0,
+      "description": "Noise level the flow starts from, in (0, 1].",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "type": "number"
      }
     },
     "required": [
      "complexes"
     ],
     "type": "object"
-   },
-   "outputs": [
-    "structures",
-    "plddt",
-    "confidence"
-   ]
+   }
   },
   "esmflow-md-distilled-v1/batch/structures": {
+   "outputs": [
+    "structures",
+    "plddt",
+    "confidence"
+   ],
    "params": {
     "$defs": {
      "FlowReference": {
@@ -5094,6 +5225,34 @@
       },
       "type": "array"
      },
+     "num_samples": {
+      "default": 1,
+      "description": "Conformations to sample per complex.",
+      "maximum": 250,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "num_steps": {
+      "default": 10,
+      "description": "Number of flow steps.",
+      "maximum": 100,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "random_seed": {
+      "anyOf": [
+       {
+        "maximum": 2147483647,
+        "minimum": 0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Random seed; null for a random seed."
+     },
      "reference_structures": {
       "anyOf": [
        {
@@ -5109,27 +5268,6 @@
       "default": null,
       "description": "Reference structures to use as templates, one per complex in complex order; null samples without a reference."
      },
-     "num_samples": {
-      "default": 1,
-      "description": "Conformations to sample per complex.",
-      "maximum": 250,
-      "minimum": 1,
-      "type": "integer"
-     },
-     "num_steps": {
-      "default": 10,
-      "description": "Number of flow steps.",
-      "maximum": 100,
-      "minimum": 1,
-      "type": "integer"
-     },
-     "tmax": {
-      "default": 1.0,
-      "description": "Noise level the flow starts from, in (0, 1].",
-      "exclusiveMinimum": 0,
-      "maximum": 1,
-      "type": "number"
-     },
      "self_cond": {
       "anyOf": [
        {
@@ -5142,31 +5280,19 @@
       "default": null,
       "description": "Feed each step's prediction back in as the next step's input; null uses the checkpoint's default."
      },
-     "random_seed": {
-      "anyOf": [
-       {
-        "maximum": 2147483647,
-        "minimum": 0,
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "description": "Random seed; null for a random seed."
+     "tmax": {
+      "default": 1.0,
+      "description": "Noise level the flow starts from, in (0, 1].",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "type": "number"
      }
     },
     "required": [
      "complexes"
     ],
     "type": "object"
-   },
-   "outputs": [
-    "structures",
-    "plddt",
-    "confidence"
-   ]
+   }
   },
   "esmfold/batch/structures": {
    "outputs": [
@@ -5891,6 +6017,667 @@
     },
     "required": [
      "complexes"
+    ],
+    "type": "object"
+   }
+  },
+  "opendde-abag/batch/structures": {
+   "outputs": [
+    "structures",
+    "plddt",
+    "pae",
+    "pde",
+    "confidence",
+    "ipae"
+   ],
+   "params": {
+    "$defs": {
+     "Chain": {
+      "additionalProperties": false,
+      "properties": {
+       "dna": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/DNA"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "ion": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/Ion"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "ligand": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/Ligand"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "protein": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/ProteinWithMSA"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "rna": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/RNA"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       }
+      },
+      "type": "object"
+     },
+     "DNA": {
+      "additionalProperties": false,
+      "description": "DNA chain to fold.",
+      "properties": {
+       "id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        ],
+        "description": "Unique chain identifier(s); a list for identical chains."
+       },
+       "sequence": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "sequence"
+      ],
+      "type": "object"
+     },
+     "Ion": {
+      "additionalProperties": false,
+      "properties": {
+       "ccd": {
+        "type": "string"
+       },
+       "id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        ],
+        "description": "Unique chain identifier(s); a list for identical chains."
+       }
+      },
+      "required": [
+       "id",
+       "ccd"
+      ],
+      "type": "object"
+     },
+     "Ligand": {
+      "additionalProperties": false,
+      "description": "Small-molecule ligand, given as exactly one of SMILES or CCD code.",
+      "properties": {
+       "ccd": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        ],
+        "description": "Unique chain identifier(s); a list for identical chains."
+       },
+       "smiles": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "id"
+      ],
+      "type": "object"
+     },
+     "ProteinWithMSA": {
+      "additionalProperties": false,
+      "description": "Protein chain to fold, with an optional MSA.",
+      "properties": {
+       "id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        ],
+        "description": "Unique chain identifier(s); a list for identical chains."
+       },
+       "msa_id": {
+        "anyOf": [
+         {
+          "format": "uuid",
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "sequence": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "sequence"
+      ],
+      "type": "object"
+     },
+     "RNA": {
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        ],
+        "description": "Unique chain identifier(s); a list for identical chains."
+       },
+       "sequence": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "sequence"
+      ],
+      "type": "object"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "allow_msa_seed_mismatch": {
+      "default": false,
+      "description": "Fold a protein against an MSA built for a different sequence of the same length, such as a point mutant against its wild-type MSA.",
+      "type": "boolean"
+     },
+     "complexes": {
+      "description": "Complexes to fold. Each complex is a list of chain entities.",
+      "items": {
+       "items": {
+        "$ref": "#/$defs/Chain"
+       },
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "num_recycles": {
+      "default": 10,
+      "description": "Number of recycling steps to use.",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "num_samples": {
+      "default": 1,
+      "description": "Number of samples to generate.",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "num_steps": {
+      "default": 200,
+      "description": "Number of sampling steps to use.",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "random_seed": {
+      "anyOf": [
+       {
+        "maximum": 2147483647,
+        "minimum": 0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Random seed; null for a random seed."
+     }
+    },
+    "required": [
+     "complexes"
+    ],
+    "type": "object"
+   }
+  },
+  "opendde/batch/structures": {
+   "outputs": [
+    "structures",
+    "plddt",
+    "pae",
+    "pde",
+    "confidence",
+    "ipae"
+   ],
+   "params": {
+    "$defs": {
+     "Chain": {
+      "additionalProperties": false,
+      "properties": {
+       "dna": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/DNA"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "ion": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/Ion"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "ligand": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/Ligand"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "protein": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/ProteinWithMSA"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "rna": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/RNA"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       }
+      },
+      "type": "object"
+     },
+     "DNA": {
+      "additionalProperties": false,
+      "description": "DNA chain to fold.",
+      "properties": {
+       "id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        ],
+        "description": "Unique chain identifier(s); a list for identical chains."
+       },
+       "sequence": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "sequence"
+      ],
+      "type": "object"
+     },
+     "Ion": {
+      "additionalProperties": false,
+      "properties": {
+       "ccd": {
+        "type": "string"
+       },
+       "id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        ],
+        "description": "Unique chain identifier(s); a list for identical chains."
+       }
+      },
+      "required": [
+       "id",
+       "ccd"
+      ],
+      "type": "object"
+     },
+     "Ligand": {
+      "additionalProperties": false,
+      "description": "Small-molecule ligand, given as exactly one of SMILES or CCD code.",
+      "properties": {
+       "ccd": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        ],
+        "description": "Unique chain identifier(s); a list for identical chains."
+       },
+       "smiles": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "id"
+      ],
+      "type": "object"
+     },
+     "ProteinWithMSA": {
+      "additionalProperties": false,
+      "description": "Protein chain to fold, with an optional MSA.",
+      "properties": {
+       "id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        ],
+        "description": "Unique chain identifier(s); a list for identical chains."
+       },
+       "msa_id": {
+        "anyOf": [
+         {
+          "format": "uuid",
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "sequence": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "sequence"
+      ],
+      "type": "object"
+     },
+     "RNA": {
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        ],
+        "description": "Unique chain identifier(s); a list for identical chains."
+       },
+       "sequence": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "sequence"
+      ],
+      "type": "object"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "allow_msa_seed_mismatch": {
+      "default": false,
+      "description": "Fold a protein against an MSA built for a different sequence of the same length, such as a point mutant against its wild-type MSA.",
+      "type": "boolean"
+     },
+     "complexes": {
+      "description": "Complexes to fold. Each complex is a list of chain entities.",
+      "items": {
+       "items": {
+        "$ref": "#/$defs/Chain"
+       },
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "num_recycles": {
+      "default": 10,
+      "description": "Number of recycling steps to use.",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "num_samples": {
+      "default": 1,
+      "description": "Number of samples to generate.",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "num_steps": {
+      "default": 200,
+      "description": "Number of sampling steps to use.",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "random_seed": {
+      "anyOf": [
+       {
+        "maximum": 2147483647,
+        "minimum": 0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Random seed; null for a random seed."
+     }
+    },
+    "required": [
+     "complexes"
+    ],
+    "type": "object"
+   }
+  },
+  "poet-2/batch/attn": {
+   "outputs": [
+    "attn"
+   ],
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "decoder_type": {
+      "anyOf": [
+       {
+        "enum": [
+         "mlm",
+         "clm"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Decoder to read out; null is the MLM decoder."
+     },
+     "prompt_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "ID of the prompt to condition on; null runs unconditioned."
+     },
+     "query_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "ID of the query to condition on. Each sequence must have the query's chains, ':'-delimited, with as many residues in each once gaps are dropped."
+     },
+     "sequences": {
+      "description": "Sequences to run. Use ':' to delimit chains.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "use_query_structure_in_decoder": {
+      "default": true,
+      "description": "Give the decoder the query's structure alongside each sequence. Ignored without a query.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "sequences"
     ],
     "type": "object"
    }
@@ -7724,7 +8511,7 @@
        }
       ],
       "default": null,
-      "description": "Random seed. Not used yet by this model, so runs are not reproducible."
+      "description": "Random seed; null for a random seed."
      },
      "templates": {
       "anyOf": [
@@ -8152,7 +8939,7 @@
        }
       ],
       "default": null,
-      "description": "Random seed. Not used yet by this model, so runs are not reproducible."
+      "description": "Random seed; null for a random seed."
      },
      "templates": {
       "anyOf": [
@@ -8434,7 +9221,7 @@
       "anyOf": [
        {
         "maximum": 2147483647,
-        "minimum": 0,
+        "minimum": 1,
         "type": "integer"
        },
        {
@@ -8442,7 +9229,7 @@
        }
       ],
       "default": null,
-      "description": "Random seed. Not used yet by this model, so runs are not reproducible."
+      "description": "Random seed from 1; null for a random seed."
      }
     },
     "required": [
@@ -9255,590 +10042,6 @@
     },
     "required": [
      "sequences"
-    ],
-    "type": "object"
-   }
-  },
-  "opendde/batch/structures": {
-   "outputs": [
-    "structures"
-   ],
-   "params": {
-    "$defs": {
-     "Chain": {
-      "additionalProperties": false,
-      "properties": {
-       "dna": {
-        "anyOf": [
-         {
-          "$ref": "#/$defs/DNA"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null
-       },
-       "ion": {
-        "anyOf": [
-         {
-          "$ref": "#/$defs/Ion"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null
-       },
-       "ligand": {
-        "anyOf": [
-         {
-          "$ref": "#/$defs/Ligand"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null
-       },
-       "protein": {
-        "anyOf": [
-         {
-          "$ref": "#/$defs/ProteinWithMSA"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null
-       },
-       "rna": {
-        "anyOf": [
-         {
-          "$ref": "#/$defs/RNA"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null
-       }
-      },
-      "type": "object"
-     },
-     "DNA": {
-      "additionalProperties": false,
-      "description": "DNA chain to fold.",
-      "properties": {
-       "id": {
-        "anyOf": [
-         {
-          "type": "string"
-         },
-         {
-          "items": {
-           "type": "string"
-          },
-          "type": "array"
-         }
-        ],
-        "description": "Unique chain identifier(s); a list for identical chains."
-       },
-       "sequence": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "id",
-       "sequence"
-      ],
-      "type": "object"
-     },
-     "Ion": {
-      "additionalProperties": false,
-      "properties": {
-       "ccd": {
-        "type": "string"
-       },
-       "id": {
-        "anyOf": [
-         {
-          "type": "string"
-         },
-         {
-          "items": {
-           "type": "string"
-          },
-          "type": "array"
-         }
-        ],
-        "description": "Unique chain identifier(s); a list for identical chains."
-       }
-      },
-      "required": [
-       "id",
-       "ccd"
-      ],
-      "type": "object"
-     },
-     "Ligand": {
-      "additionalProperties": false,
-      "description": "Small-molecule ligand, given as exactly one of SMILES or CCD code.",
-      "properties": {
-       "ccd": {
-        "anyOf": [
-         {
-          "type": "string"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null
-       },
-       "id": {
-        "anyOf": [
-         {
-          "type": "string"
-         },
-         {
-          "items": {
-           "type": "string"
-          },
-          "type": "array"
-         }
-        ],
-        "description": "Unique chain identifier(s); a list for identical chains."
-       },
-       "smiles": {
-        "anyOf": [
-         {
-          "type": "string"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null
-       }
-      },
-      "required": [
-       "id"
-      ],
-      "type": "object"
-     },
-     "ProteinWithMSA": {
-      "additionalProperties": false,
-      "description": "Protein chain to fold, with an optional MSA.",
-      "properties": {
-       "id": {
-        "anyOf": [
-         {
-          "type": "string"
-         },
-         {
-          "items": {
-           "type": "string"
-          },
-          "type": "array"
-         }
-        ],
-        "description": "Unique chain identifier(s); a list for identical chains."
-       },
-       "msa_id": {
-        "anyOf": [
-         {
-          "format": "uuid",
-          "type": "string"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null
-       },
-       "sequence": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "id",
-       "sequence"
-      ],
-      "type": "object"
-     },
-     "RNA": {
-      "additionalProperties": false,
-      "properties": {
-       "id": {
-        "anyOf": [
-         {
-          "type": "string"
-         },
-         {
-          "items": {
-           "type": "string"
-          },
-          "type": "array"
-         }
-        ],
-        "description": "Unique chain identifier(s); a list for identical chains."
-       },
-       "sequence": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "id",
-       "sequence"
-      ],
-      "type": "object"
-     }
-    },
-    "additionalProperties": false,
-    "properties": {
-     "allow_msa_seed_mismatch": {
-      "default": false,
-      "description": "Fold a protein against an MSA built for a different sequence of the same length, such as a point mutant against its wild-type MSA.",
-      "type": "boolean"
-     },
-     "complexes": {
-      "description": "Complexes to fold. Each complex is a list of chain entities.",
-      "items": {
-       "items": {
-        "$ref": "#/$defs/Chain"
-       },
-       "type": "array"
-      },
-      "type": "array"
-     },
-     "num_recycles": {
-      "default": 10,
-      "description": "Number of recycling steps to use.",
-      "minimum": 1,
-      "type": "integer"
-     },
-     "num_samples": {
-      "default": 1,
-      "description": "Number of samples to generate.",
-      "minimum": 1,
-      "type": "integer"
-     },
-     "num_steps": {
-      "default": 200,
-      "description": "Number of sampling steps to use.",
-      "minimum": 1,
-      "type": "integer"
-     },
-     "random_seed": {
-      "anyOf": [
-       {
-        "maximum": 2147483647,
-        "minimum": 0,
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "description": "Random seed; null for a random seed."
-     }
-    },
-    "required": [
-     "complexes"
-    ],
-    "type": "object"
-   }
-  },
-  "opendde-abag/batch/structures": {
-   "outputs": [
-    "structures"
-   ],
-   "params": {
-    "$defs": {
-     "Chain": {
-      "additionalProperties": false,
-      "properties": {
-       "dna": {
-        "anyOf": [
-         {
-          "$ref": "#/$defs/DNA"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null
-       },
-       "ion": {
-        "anyOf": [
-         {
-          "$ref": "#/$defs/Ion"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null
-       },
-       "ligand": {
-        "anyOf": [
-         {
-          "$ref": "#/$defs/Ligand"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null
-       },
-       "protein": {
-        "anyOf": [
-         {
-          "$ref": "#/$defs/ProteinWithMSA"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null
-       },
-       "rna": {
-        "anyOf": [
-         {
-          "$ref": "#/$defs/RNA"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null
-       }
-      },
-      "type": "object"
-     },
-     "DNA": {
-      "additionalProperties": false,
-      "description": "DNA chain to fold.",
-      "properties": {
-       "id": {
-        "anyOf": [
-         {
-          "type": "string"
-         },
-         {
-          "items": {
-           "type": "string"
-          },
-          "type": "array"
-         }
-        ],
-        "description": "Unique chain identifier(s); a list for identical chains."
-       },
-       "sequence": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "id",
-       "sequence"
-      ],
-      "type": "object"
-     },
-     "Ion": {
-      "additionalProperties": false,
-      "properties": {
-       "ccd": {
-        "type": "string"
-       },
-       "id": {
-        "anyOf": [
-         {
-          "type": "string"
-         },
-         {
-          "items": {
-           "type": "string"
-          },
-          "type": "array"
-         }
-        ],
-        "description": "Unique chain identifier(s); a list for identical chains."
-       }
-      },
-      "required": [
-       "id",
-       "ccd"
-      ],
-      "type": "object"
-     },
-     "Ligand": {
-      "additionalProperties": false,
-      "description": "Small-molecule ligand, given as exactly one of SMILES or CCD code.",
-      "properties": {
-       "ccd": {
-        "anyOf": [
-         {
-          "type": "string"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null
-       },
-       "id": {
-        "anyOf": [
-         {
-          "type": "string"
-         },
-         {
-          "items": {
-           "type": "string"
-          },
-          "type": "array"
-         }
-        ],
-        "description": "Unique chain identifier(s); a list for identical chains."
-       },
-       "smiles": {
-        "anyOf": [
-         {
-          "type": "string"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null
-       }
-      },
-      "required": [
-       "id"
-      ],
-      "type": "object"
-     },
-     "ProteinWithMSA": {
-      "additionalProperties": false,
-      "description": "Protein chain to fold, with an optional MSA.",
-      "properties": {
-       "id": {
-        "anyOf": [
-         {
-          "type": "string"
-         },
-         {
-          "items": {
-           "type": "string"
-          },
-          "type": "array"
-         }
-        ],
-        "description": "Unique chain identifier(s); a list for identical chains."
-       },
-       "msa_id": {
-        "anyOf": [
-         {
-          "format": "uuid",
-          "type": "string"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null
-       },
-       "sequence": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "id",
-       "sequence"
-      ],
-      "type": "object"
-     },
-     "RNA": {
-      "additionalProperties": false,
-      "properties": {
-       "id": {
-        "anyOf": [
-         {
-          "type": "string"
-         },
-         {
-          "items": {
-           "type": "string"
-          },
-          "type": "array"
-         }
-        ],
-        "description": "Unique chain identifier(s); a list for identical chains."
-       },
-       "sequence": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "id",
-       "sequence"
-      ],
-      "type": "object"
-     }
-    },
-    "additionalProperties": false,
-    "properties": {
-     "allow_msa_seed_mismatch": {
-      "default": false,
-      "description": "Fold a protein against an MSA built for a different sequence of the same length, such as a point mutant against its wild-type MSA.",
-      "type": "boolean"
-     },
-     "complexes": {
-      "description": "Complexes to fold. Each complex is a list of chain entities.",
-      "items": {
-       "items": {
-        "$ref": "#/$defs/Chain"
-       },
-       "type": "array"
-      },
-      "type": "array"
-     },
-     "num_recycles": {
-      "default": 10,
-      "description": "Number of recycling steps to use.",
-      "minimum": 1,
-      "type": "integer"
-     },
-     "num_samples": {
-      "default": 1,
-      "description": "Number of samples to generate.",
-      "minimum": 1,
-      "type": "integer"
-     },
-     "num_steps": {
-      "default": 200,
-      "description": "Number of sampling steps to use.",
-      "minimum": 1,
-      "type": "integer"
-     },
-     "random_seed": {
-      "anyOf": [
-       {
-        "maximum": 2147483647,
-        "minimum": 0,
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "description": "Random seed; null for a random seed."
-     }
-    },
-    "required": [
-     "complexes"
     ],
     "type": "object"
    }

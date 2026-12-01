@@ -265,3 +265,62 @@ def test_a_poet_model_sends_the_id_of_a_stored_prompt_that_is_not_ready(
         model.embed(sequences=[b"ACGT"], prompt=prompt)
 
     assert post.call_args.kwargs["prompt_id"] == "prompt-9"
+
+
+def _poet_model(cls, model_id):
+    from openprotein.prompt import PromptAPI
+
+    session = MagicMock()
+    session.prompt = MagicMock(spec=PromptAPI)
+    with patch("openprotein.embeddings.api.get_model", return_value=MagicMock()):
+        return cls(session=session, model_id=model_id)
+
+
+@pytest.mark.parametrize(
+    ("cls", "model_id"), [(PoETModel, "poet"), (PoET2Model, "poet-2")]
+)
+def test_poet_generate_takes_topk_and_topp_as_top_k_and_top_p(cls, model_id):
+    model = _poet_model(cls, model_id)
+    with (
+        patch(
+            "openprotein.embeddings.poet.api.request_generate_post",
+            return_value=MagicMock(),
+        ) as mock_request_post,
+        patch(
+            "openprotein.embeddings.poet.EmbeddingsGenerateFuture.create",
+            return_value=MagicMock(),
+        ),
+        pytest.warns(
+            FutureWarning, match=rf"{cls.__name__}\.generate\(topk=.*0\.20\.0"
+        ) as record,
+    ):
+        model.generate(prompt="prompt-1", topk=5, topp=0.9)
+    assert len(record) == 2
+    assert {w.filename for w in record} == {__file__}
+    _, kwargs = mock_request_post.call_args
+    assert (kwargs["top_k"], kwargs["top_p"]) == (5, 0.9)
+    assert not {"topk", "topp"} & set(kwargs)
+
+
+@pytest.mark.parametrize(
+    ("cls", "model_id"), [(PoETModel, "poet"), (PoET2Model, "poet-2")]
+)
+def test_poet_generate_passes_top_k_and_top_p_without_warning(cls, model_id):
+    import warnings
+
+    model = _poet_model(cls, model_id)
+    with (
+        patch(
+            "openprotein.embeddings.poet.api.request_generate_post",
+            return_value=MagicMock(),
+        ) as mock_request_post,
+        patch(
+            "openprotein.embeddings.poet.EmbeddingsGenerateFuture.create",
+            return_value=MagicMock(),
+        ),
+        warnings.catch_warnings(),
+    ):
+        warnings.simplefilter("error", FutureWarning)
+        model.generate(prompt="prompt-1", top_k=5, top_p=0.9)
+    _, kwargs = mock_request_post.call_args
+    assert (kwargs["top_k"], kwargs["top_p"]) == (5, 0.9)

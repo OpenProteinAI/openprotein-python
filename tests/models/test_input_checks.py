@@ -130,6 +130,7 @@ class TestLocalChecksBeforeUpload:
     def test_a_method_the_card_lacks_is_refused_before_the_query_upload(
         self, models, models_session
     ):
+        _without(models_session, "poet-2", "batch/attn")
         with pytest.raises(ValueError, match="has no attn"):
             models.poet2.attn(["AC"], query="AC")
         _nothing_sent(models_session)

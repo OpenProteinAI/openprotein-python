@@ -47,12 +47,30 @@ class PoET(ProteinLanguageModel):
     def embed(
         self,
         sequences: list[str] | list[bytes] | AssayDataset,
-        reduction: Reduction | None = "MEAN",
+        reduction: Reduction | None = None,
         prompt: Any = None,
         **params: Any,
     ) -> futures.EmbeddingFuture:
-        """Embed sequences or an assay's (``batch/embeddings``);
-        ``reduction=None`` is per residue.
+        """Embed sequences or an assay's (``batch/embeddings``).
+
+        Parameters
+        ----------
+        sequences : list of str or bytes or AssayDataset
+            Sequences to embed, or an assay whose sequences are embedded.
+        reduction : {"MEAN", "SUM"} or None
+            Pool each sequence's embedding over its residues. ``None`` keeps
+            one row per residue. A GP or UMAP fit on the embeddings needs a pooled
+            reduction.
+        prompt : Prompt or str, optional
+            The prompt to condition on, or its id.
+        **params
+            Other params of the model's ``batch/embeddings`` method, sent as
+            given.
+
+        Returns
+        -------
+        EmbeddingFuture
+            Future for the submitted embeddings.
         """
         sequences = _prepared(sequences)
         return super().embed(
@@ -84,14 +102,39 @@ class PoET(ProteinLanguageModel):
         )
 
     def single_site(
-        self, base_sequence: str | bytes, prompt: Any = None, **params: Any
+        self,
+        base_sequence: str | bytes,
+        prompt: Any = None,
+        *,
+        include_gaps: bool = False,
+        **params: Any,
     ) -> futures.SingleSiteScoreFuture:
-        """Score every single-site mutant of ``base_sequence`` (``single-site/scores``)."""
+        """Score every single-site mutant of ``base_sequence`` (``single-site/scores``).
+
+        Parameters
+        ----------
+        base_sequence : str or bytes
+            The sequence to mutate.
+        prompt : Prompt or str, optional
+            The prompt to condition on, or its id.
+        include_gaps : bool
+            Include gap substitutions, and scan gap positions.
+        **params
+            Other params of the model's ``single-site/scores`` method, sent as
+            given.
+
+        Returns
+        -------
+        SingleSiteScoreFuture
+            Scores of every single-site mutant.
+        """
         base_sequence = _text(base_sequence, "base_sequence")
         return super().single_site(
             base_sequence,
             **self._conditioned(
-                params, prompt, method=("single_site", "single-site/*")
+                {"include_gaps": include_gaps, **params},
+                prompt,
+                method=("single_site", "single-site/*"),
             ),
         )
 
@@ -103,21 +146,88 @@ class PoET(ProteinLanguageModel):
         prompt: Any = None,
         **params: Any,
     ) -> futures.IndelScoreFuture:
-        """Score ``base_sequence`` with ``insert`` added, or ``delete`` sizes removed, at each site."""
+        """Score ``base_sequence`` with ``insert`` added, or ``delete`` sizes
+        removed, at each site (``indel/scores``).
+
+        Parameters
+        ----------
+        base_sequence : str or bytes
+            The sequence to edit.
+        insert : str or None
+            Fragment inserted at, or in place of, each site.
+        delete : list of int or None
+            Sizes of the fragment deleted at each site.
+        prompt : Prompt or str, optional
+            The prompt to condition on, or its id.
+        **params
+            Other params of the model's ``indel/scores`` method, sent as given.
+
+        Returns
+        -------
+        IndelScoreFuture
+            Scores of every variant.
+        """
         base_sequence = _text(base_sequence, "base_sequence")
-        if insert is not None:
-            params["insert"] = insert
-        if delete is not None:
-            params["delete"] = delete
         return super().indel(
             base_sequence,
-            **self._conditioned(params, prompt, method=("indel", "indel/*")),
+            **self._conditioned(
+                {"insert": insert, "delete": delete, **params},
+                prompt,
+                method=("indel", "indel/*"),
+            ),
         )
 
     def generate(
-        self, prompt: Any = None, **params: Any
+        self,
+        prompt: Any = None,
+        *,
+        num_samples: int = 100,
+        temperature: float = 1.0,
+        top_k: int = 20,
+        top_p: float = 1.0,
+        max_length: int = 1000,
+        random_seed: int | None = None,
+        **params: Any,
     ) -> futures.SequenceGenerationFuture:
-        """Sample sequences (``generate/sequences``)."""
+        """Sample sequences (``generate/sequences``).
+
+        Parameters
+        ----------
+        prompt : Prompt or str
+            The prompt to condition on, or its id.
+        num_samples : int
+            Sequences to sample, at least 1.
+        temperature : float
+            Sampling temperature, from 1e-6 to 1e6.
+        top_k : int
+            Sample from the ``top_k`` likeliest tokens. 0 samples from all.
+        top_p : float
+            Sample from the smallest set of tokens with total probability
+            ``top_p``, from 0 to 1. 1 samples from all.
+        max_length : int
+            A sample holds at most ``max_length + 1`` residues, from 1 to
+            15999.
+        random_seed : int or None
+            Random seed, from 0 to 2**32 - 1. Sample ``i`` draws with
+            ``(seed + i) mod 2**32``. ``None`` draws a fresh one.
+        **params
+            Other params of the model's ``generate/sequences`` method, sent as
+            given.
+
+        Returns
+        -------
+        SequenceGenerationFuture
+            The sampled sequences.
+        """
+        params = {
+            "num_samples": num_samples,
+            "temperature": temperature,
+            "top_k": top_k,
+            "top_p": top_p,
+            "max_length": max_length,
+            "random_seed": random_seed,
+            **params,
+        }
         return cast(
             futures.SequenceGenerationFuture,
             super().generate(

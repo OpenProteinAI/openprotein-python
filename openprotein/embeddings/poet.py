@@ -2,6 +2,7 @@
 
 from typing import TYPE_CHECKING
 
+from openprotein import _deprecation
 from openprotein.base import APISession
 from openprotein.common import ModelMetadata, Reduction, ReductionType
 from openprotein.data import AssayDataset, AssayMetadata
@@ -279,14 +280,18 @@ class PoETModel(EmbeddingModel):
         prompt: str | Prompt | StoredPrompt,
         num_samples: int = 100,
         temperature: float = 1.0,
-        topk: float | None = None,
-        topp: float | None = None,
+        top_k: float | None = None,
+        top_p: float | None = None,
         max_length: int = 1000,
         seed: int | None = None,
         **kwargs,
     ) -> EmbeddingsGenerateFuture:
         """
         Generate protein sequences conditioned on a prompt.
+
+        .. deprecated:: 0.19.0
+            ``topk=`` and ``topp=`` are removed in 0.20.0; pass ``top_k`` and
+            ``top_p``.
 
         Parameters
         ----------
@@ -296,9 +301,9 @@ class PoETModel(EmbeddingModel):
             Number of samples to generate. Default is 100.
         temperature : float, optional
             Temperature for sampling. Higher values produce more random outputs. Default is 1.0.
-        topk : float or None, optional
+        top_k : float or None, optional
             Number of top-k residues to consider during sampling. Default is None.
-        topp : float or None, optional
+        top_p : float or None, optional
             Cumulative probability threshold for top-p sampling. Default is None.
         max_length : int, optional
             Maximum length of generated proteins. Default is 1000.
@@ -312,6 +317,24 @@ class PoETModel(EmbeddingModel):
         EmbeddingsGenerateFuture
             Future object representing the status and information about the generation job.
         """
+        top_k = _deprecation.renamed_keyword(
+            kwargs,
+            "PoETModel.generate",
+            "topk",
+            "top_k",
+            top_k,
+            since="0.19.0",
+            removed_in="0.20.0",
+        )
+        top_p = _deprecation.renamed_keyword(
+            kwargs,
+            "PoETModel.generate",
+            "topp",
+            "top_p",
+            top_p,
+            since="0.19.0",
+            removed_in="0.20.0",
+        )
         if prompt is not None:
             kwargs["prompt_id"] = prompt if isinstance(prompt, str) else prompt.id
         else:
@@ -324,8 +347,8 @@ class PoETModel(EmbeddingModel):
                 model_id=self.id,
                 num_samples=num_samples,
                 temperature=temperature,
-                topk=topk,
-                topp=topp,
+                top_k=top_k,
+                top_p=top_p,
                 max_length=max_length,
                 random_seed=seed,
                 **kwargs,

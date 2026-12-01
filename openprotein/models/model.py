@@ -151,8 +151,12 @@ class Model:
         return method
 
     def _run(self, verb: str, path: str, **params: Any) -> Future:
-        """Submit the card's first method matching ``path`` for ``verb``."""
+        """Submit the card's first method matching ``path`` for ``verb``.
+
+        A ``None`` param is left to the server's default.
+        """
         method = self._method(verb, path)
+        params = {name: value for name, value in params.items() if value is not None}
         job = _api.run_method(self.session, self.id, method.path, params)
         return _dispatch.create(
             self.session,

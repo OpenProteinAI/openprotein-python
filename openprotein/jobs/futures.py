@@ -39,6 +39,7 @@ from openprotein.errors import (
     APIError,
     HTTPError,
     JobFailedException,
+    JobOutputsNotReady,
     TimeoutException,
 )
 from openprotein.jobs.schemas import Job, JobStatus, _UnitRecord
@@ -448,7 +449,13 @@ class Future(ABC, Generic[V]):
         return value
 
     def get_item(self, position: int, output: str | None = None) -> Any:
-        """Read one submitted position of ``output``, default the method's own."""
+        """Read one submitted position of ``output``, default the method's own.
+
+        Raises
+        ------
+        JobOutputsNotReady
+            If the server answers that the position's unit has not succeeded.
+        """
         self._require_outputs()
         name = self._output_name(output)
         entry = _jobs_api_for(self.session)._get_job_output(self.job_id, position, name)
@@ -1287,23 +1294,37 @@ class FutureUnit(Generic[V]):
     def get(self) -> V:
         """Fetch and decode this unit's selected output.
 
+        If the output is missing or not ready, refresh the unit record.
+
         Raises
         ------
         JobFailedException
-            If the unit failed or was canceled, as the snapshot reports or as a
-            refresh after a missing output shows.
+            If the snapshot or refresh reports that the unit failed or was
+            canceled.
+        JobOutputsNotReady
+            If the refresh reports an unfinished unit. If the output read
+            raises this error and the refresh reports success or fails,
+            the original error is raised.
+        HTTPError
+            If the read fails otherwise, such as a missing output of a unit
+            that succeeded.
         """
         self._raise_if_unsuccessful()
         try:
             return self._future.get_item(self._position, output=self.output)
-        except HTTPError as error:
-            if error.status_code != 404:
+        except (HTTPError, JobOutputsNotReady) as error:
+            if isinstance(error, HTTPError) and error.status_code != 404:
                 raise
             try:
                 self.refresh()
             except Exception as refresh_error:
                 raise error from refresh_error
             self._raise_if_unsuccessful()
+            status = self.status
+            if status is not JobStatus.SUCCESS:
+                raise JobOutputsNotReady(
+                    f"unit {self._position} of job {self.job_id} is {status.value}"
+                ) from error
             raise
 
     def wait(

@@ -30,6 +30,7 @@ requires-python = ">=3.10,<3.15"
 
 [project.optional-dependencies]
 msa = ["pyarrow>=14"]
+xtc = ["mdtraj>=1.10"]
 
 [dependency-groups]
 dev = [
@@ -47,6 +48,7 @@ dev = [
   "jupyterlab>=4.4.1",
   "torch>=2.2.0,<3",
   "jsonschema>=4.26",
+  "mdtraj>=1.10",
 ]
 
 [tool.uv.sources]

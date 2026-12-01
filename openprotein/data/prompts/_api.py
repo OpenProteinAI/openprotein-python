@@ -94,7 +94,7 @@ def prompts_download(session: APISession, prompt_id: str) -> bytes:
     A prompt that isn't ready raises the server's 409; a deleted or unknown id
     is a 404.
     """
-    return read(session, f"{PATH_PREFIX}/{prompt_id}/download").content
+    return read(session, f"{PATH_PREFIX}/{prompt_id}/content").content
 
 
 def prompts_sample_post(

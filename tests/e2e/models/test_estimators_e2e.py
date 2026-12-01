@@ -28,7 +28,7 @@ def test_an_svd_then_a_gp_on_an_embedded_assay(session: OpenProtein, mutated_seq
         description="estimators e2e",
     )
 
-    embeddings = session.models.esm2_t6_8M_UR50D.embed(dataset)
+    embeddings = session.models.esm2_t6_8M_UR50D.embed(dataset, reduction="MEAN")
     projected = session.models.SVD(2).fit_transform(embeddings)
     trained = (
         session.models.GP(kernel="rbf")

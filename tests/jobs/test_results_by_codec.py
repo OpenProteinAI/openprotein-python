@@ -25,41 +25,32 @@ from openprotein.codecs import (
 from openprotein.jobs.jobs import JobsAPI
 
 
-def _jobs(session, storage):
-    jobs = JobsAPI(session)
-    jobs._storage = storage
-    return jobs
-
-
-class MemoryStorage:
-    def __init__(self, payload: bytes):
-        self.payload = payload
-
-    def iter_bytes(self, reference):
-        yield self.payload
-
-
 def _read(payload: bytes, codec: str | None):
     """Read position 0 of a mocked `/data/results/job/out/0` holding `payload`."""
-    session = MagicMock()
-    session.get.return_value.json.return_value = {
+    entry = {
         "position": 0,
         "unit_id": "unit",
         "state": "SUCCESS",
         "value": {
             "ref": {
-                "uri": "s3://content/abc",
                 "byte_length": len(payload),
                 "sha256": hashlib.sha256(payload).hexdigest(),
-                "s3_checksum": "checksum",
                 "codec": codec,
-                "download_url": "https://storage.example/signed",
             }
         },
     }
-    jobs = _jobs(session, MemoryStorage(payload))
-    output = jobs._get_job_output("job", 0, "out")
-    session.get.assert_called_once_with("v1/data/results/job/out/0")
+    content = MagicMock()
+    content.__enter__.return_value = content
+    content.iter_content.return_value = iter([payload])
+    session = MagicMock()
+    session.get.side_effect = lambda path, **kwargs: (
+        content if path.endswith("/content") else MagicMock(json=lambda: entry)
+    )
+    output = JobsAPI(session)._get_job_output("job", 0, "out")
+    assert [c.args[0] for c in session.get.call_args_list] == [
+        "v1/data/results/job/out/0",
+        "v1/data/results/job/out/0/content",
+    ]
     return output.value
 
 
@@ -153,27 +144,32 @@ def test_registered_codec_decodes_its_refs():
 
 
 def test_ref_bytes_are_verified_before_decoding():
-    session = MagicMock()
-    session.get.return_value.json.return_value = {
+    entry = {
         "position": 0,
         "unit_id": "unit",
         "state": "SUCCESS",
         "value": {
             "ref": {
-                "uri": "s3://content/abc",
                 "byte_length": 3,
                 "sha256": "0" * 64,
                 "codec": "fasta-utf8-v1",
             }
         },
     }
+    content = MagicMock()
+    content.__enter__.return_value = content
+    content.iter_content.return_value = iter([b"abc"])
+    session = MagicMock()
+    session.get.side_effect = lambda path, **kwargs: (
+        content if path.endswith("/content") else MagicMock(json=lambda: entry)
+    )
     with pytest.raises(ValueError, match="digest"):
-        _jobs(session, MemoryStorage(b"abc"))._get_job_output("job", 0, "out")
+        JobsAPI(session)._get_job_output("job", 0, "out")
 
 
 @pytest.mark.parametrize("value", [{"inline": 1, "ref": {}}, {}, {"ref": "uri"}])
 def test_malformed_values_are_rejected(value):
     with pytest.raises((ValueError, TypeError)):
         JobsAPI(MagicMock())._decode_job_output(
-            "job", {"position": 0, "unit_id": "u", "value": value}
+            "job", "out", {"position": 0, "unit_id": "u", "value": value}
         )
