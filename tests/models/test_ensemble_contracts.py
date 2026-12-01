@@ -8,6 +8,7 @@ ENSEMBLE_IDS = (
     "alphaflow-md-distilled-v1",
     "esmflow-md-base-v1",
     "esmflow-md-distilled-v1",
+    "gibbs",
 )
 FLOW_IDS = ENSEMBLE_IDS[1:5]
 
@@ -17,7 +18,7 @@ def test_ensemble_cards_declare_structure_prediction(model_id):
     metadata = card(model_id)
     assert "ensemble" in metadata["tags"]
     assert metadata["input_types"] == ["protein"]
-    assert metadata["multichain"] is False
+    assert metadata["multichain"] is (model_id == "gibbs")
     method = PARAMS["methods"][f"{model_id}/batch/structures"]
     assert method["outputs"] == (
         ["structures", "plddt", "confidence"]
@@ -42,7 +43,7 @@ def test_ensemble_params_use_public_names(model_id):
     assert "num_samples" in properties
     assert "random_seed" in properties
     assert not {"steps", "seed", "batch_size", "batch_size_100"} & properties.keys()
-    assert "complexes" in properties
+    assert ("complexes" in properties) is (model_id != "gibbs")
 
 
 @pytest.mark.parametrize(
@@ -70,6 +71,10 @@ def test_ensemble_params_use_public_names(model_id):
             )
             for model_id in FLOW_IDS
         ],
+        (
+            "gibbs",
+            {"num_samples": 1, "temperature": 300, "random_seed": None},
+        ),
     ],
 )
 def test_ensemble_defaults_match_the_card(model_id, expected):

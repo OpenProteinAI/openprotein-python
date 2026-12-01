@@ -13,6 +13,8 @@ from .ensemble import (
     BioEmuInput,
     ESMFlow,
     ESMFlowInput,
+    Gibbs,
+    GibbsInput,
     StructureEnsemblePredictionModel,
 )
 from .estimators import GP, SVD, UMAP
@@ -96,6 +98,8 @@ __all__ = [
     "ESMFold",
     "ESMFold2",
     "GPModel",
+    "Gibbs",
+    "GibbsInput",
     "LinearKernel",
     "Matern12Kernel",
     "Matern32Kernel",

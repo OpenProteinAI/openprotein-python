@@ -35,6 +35,7 @@ CONTRACTS = {
     ("AlphaFlow", "sample"): "StructurePredictionFuture",
     ("BioEmu", "sample"): "StructurePredictionFuture",
     ("ESMFlow", "sample"): "StructurePredictionFuture",
+    ("Gibbs", "sample"): "StructurePredictionFuture",
     ("_ChainedLanguageModel", "embed"): "EmbeddingFuture",
     ("_ChainedLanguageModel", "logits"): "LogitsFuture",
     ("_ChainedLanguageModel", "attn"): "AttentionFuture",

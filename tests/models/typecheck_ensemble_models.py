@@ -13,6 +13,8 @@ from openprotein.models import (
     ESMFlow,
     ESMFlowInput,
     ESMFold,
+    Gibbs,
+    GibbsInput,
     ModelsAPI,
     StructureGenerativeModel,
 )
@@ -30,17 +32,27 @@ def accessor_types(models: ModelsAPI) -> None:
     assert_type(models.alphaflow_md_distilled_v1, AlphaFlow)
     assert_type(models.esmflow_md_base_v1, ESMFlow)
     assert_type(models.esmflow_md_distilled_v1, ESMFlow)
+    assert_type(models.gibbs, Gibbs)
 
 
-def input_types(bioemu: BioEmu, alphaflow: AlphaFlow, esmflow: ESMFlow) -> None:
+def input_types(
+    bioemu: BioEmu, alphaflow: AlphaFlow, esmflow: ESMFlow, gibbs: Gibbs
+) -> None:
     assert_type(bioemu.Input, type[BioEmuInput])
     assert_type(alphaflow.Input, type[AlphaFlowInput])
     assert_type(esmflow.Input, type[ESMFlowInput])
+    assert_type(gibbs.Input, type[GibbsInput])
 
 
-def prediction_types(esmflow: ESMFlow, reference: Protein) -> None:
+def prediction_types(esmflow: ESMFlow, gibbs: Gibbs, reference: Protein) -> None:
     assert_type(
         esmflow.sample([ESMFlowInput("MKT", reference_structure=reference)]),
+        StructurePredictionFuture,
+    )
+    assert_type(
+        gibbs.sample(
+            [GibbsInput(reference, prompt="5b2d8e4a-1c7f-4a3e-9d6b-2e8f0a1c3b5d")]
+        ),
         StructurePredictionFuture,
     )
     assert_type(esmflow.sample([ESMFlowInput("MKT")]).get(), list[Structure])

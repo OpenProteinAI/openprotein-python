@@ -5896,6 +5896,121 @@
     "type": "object"
    }
   },
+  "gibbs/batch/structures": {
+   "outputs": [
+    "structures"
+   ],
+   "params": {
+    "$defs": {
+     "GibbsReference": {
+      "additionalProperties": false,
+      "properties": {
+       "constraint": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "PDB or mmCIF text of the part of the reference held fixed while the rest is sampled."
+       },
+       "job_id": {
+        "anyOf": [
+         {
+          "format": "uuid",
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "A structure prediction job of yours to take the reference from, which must predict one structure; give this or structure_file."
+       },
+       "prompt_id": {
+        "description": "PoET-2 prompt the ensemble embedding is built from.",
+        "format": "uuid",
+        "type": "string"
+       },
+       "structure_file": {
+        "anyOf": [
+         {
+          "minLength": 1,
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Reference structure as PDB or mmCIF text; give this or job_id."
+       },
+       "temperature": {
+        "anyOf": [
+         {
+          "minimum": 1,
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Temperature in Kelvin for this reference; null uses the request's temperature."
+       }
+      },
+      "required": [
+       "prompt_id"
+      ],
+      "type": "object"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "num_samples": {
+      "default": 1,
+      "description": "Conformations to sample per reference.",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "random_seed": {
+      "anyOf": [
+       {
+        "maximum": 2147483647,
+        "minimum": 0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Random seed. Not used yet by this model, so runs are not reproducible."
+     },
+     "reference_structures": {
+      "description": "References to sample an ensemble of, one ensemble each.",
+      "items": {
+       "$ref": "#/$defs/GibbsReference"
+      },
+      "minItems": 1,
+      "type": "array"
+     },
+     "temperature": {
+      "default": 300,
+      "description": "Sampling temperature in Kelvin.",
+      "minimum": 1,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "reference_structures"
+    ],
+    "type": "object"
+   }
+  },
   "gp/batch/predictions": {
    "outputs": [
     "predictions"

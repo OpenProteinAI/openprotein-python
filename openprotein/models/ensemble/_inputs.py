@@ -4,7 +4,12 @@ from collections.abc import Sequence
 from typing import Any, TypeVar
 
 from openprotein.fold.common import _msa_id_of
+from openprotein.fold.future import FoldResultFuture
+from openprotein.jobs.futures import StructurePredictionFuture
 from openprotein.molecules import Complex, Protein, Structure
+from openprotein.utils.uuid import _as_id
+
+from .. import _inputs
 
 _T = TypeVar("_T")
 
@@ -161,3 +166,30 @@ def flow_references(
         }
         for index, (reference, sequence) in enumerate(zip(references, sequences))
     ]
+
+
+def gibbs_structure(value: Any, field: str) -> str:
+    if _as_id(value) is not None:
+        raise ValueError(f"{field} takes structure text, not a job id")
+    if isinstance(value, (str, bytes)):
+        return _text(value, field)
+    complex = _reference_complex(value, field, single_chain=False)
+    return complex.to_string(format="cif")
+
+
+def gibbs_reference(value: Any, field: str) -> dict[str, str]:
+    """``value`` as a ``job_id`` when it names a prediction, else ``structure_file``."""
+    if isinstance(value, (StructurePredictionFuture, FoldResultFuture)):
+        return {"job_id": value.id}
+    if (job_id := _as_id(value)) is not None:
+        return {"job_id": job_id}
+    return {"structure_file": gibbs_structure(value, field)}
+
+
+def prompt_id(value: Any, field: str) -> str:
+    if value is None:
+        raise ValueError(f"{field} is required")
+    _inputs._check_prompt(value, field)
+    resolved = _inputs.prompt_id(value)
+    assert resolved is not None
+    return resolved

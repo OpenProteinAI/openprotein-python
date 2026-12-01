@@ -14,11 +14,14 @@ from openprotein.models import (
     BioEmuInput,
     ESMFlow,
     ESMFlowInput,
+    Gibbs,
+    GibbsInput,
     ModelsAPI,
     StructureEnsemblePredictionModel,
     StructurePredictionModel,
 )
 from openprotein.molecules import Protein
+from openprotein.prompt import Prompt
 
 HANDLES = {
     "bioemu-v1-1": BioEmu,
@@ -26,10 +29,13 @@ HANDLES = {
     "alphaflow-md-distilled-v1": AlphaFlow,
     "esmflow-md-base-v1": ESMFlow,
     "esmflow-md-distilled-v1": ESMFlow,
+    "gibbs": Gibbs,
 }
 IDS = tuple(HANDLES)
 FLOW_IDS = IDS[1:5]
 MSA_ID = "3f1c2a7e-9b4d-4e2a-8c1f-0d5e6a7b8c9d"
+PROMPT_ID = "5b2d8e4a-1c7f-4a3e-9d6b-2e8f0a1c3b5d"
+JOB_ID = "7c1e9a2b-3d4f-4b6a-8e0c-1f2a3b4c5d6e"
 
 CARD_DEFAULTS = {
     BioEmu: {
@@ -54,6 +60,7 @@ CARD_DEFAULTS = {
         "self_cond": None,
         "random_seed": None,
     },
+    Gibbs: {"num_samples": 1, "temperature": 300, "random_seed": None},
 }
 
 
@@ -66,7 +73,9 @@ def _input(model_id: str, sequence: str = "MKT", reference: Any = None) -> Any:
         return BioEmuInput(sequence, msa=MSA_ID)
     if model_id.startswith("alphaflow-"):
         return AlphaFlowInput(sequence, msa=MSA_ID, reference_structure=reference)
-    return ESMFlowInput(sequence, reference_structure=reference)
+    if model_id.startswith("esmflow-"):
+        return ESMFlowInput(sequence, reference_structure=reference)
+    return GibbsInput(JOB_ID, prompt=PROMPT_ID)
 
 
 @pytest.mark.parametrize("model_id", IDS)
@@ -89,6 +98,7 @@ def test_ensemble_handles_are_not_structure_prediction_handles(handle):
         (BioEmu, BioEmuInput),
         (AlphaFlow, AlphaFlowInput),
         (ESMFlow, ESMFlowInput),
+        (Gibbs, GibbsInput),
     ],
 )
 def test_each_handle_names_its_input_type(handle, input_type):
@@ -226,6 +236,41 @@ def test_flow_references_are_given_for_every_input_or_none(
     models_session.session.post.assert_not_called()
 
 
+def test_gibbs_sends_one_reference_record_per_input(models_session, ensemble_reference):
+    prompt = MagicMock(spec=Prompt)
+    prompt.id = PROMPT_ID
+    future = ModelsAPI(models_session.session).gibbs.sample(
+        [
+            GibbsInput(
+                ensemble_reference,
+                prompt=PROMPT_ID,
+                constraint=ensemble_reference,
+                temperature=310,
+            ),
+            GibbsInput(JOB_ID, prompt=prompt),
+        ],
+        num_samples=2,
+        temperature=300,
+    )
+    assert type(future) is StructurePredictionFuture
+    path, body = models_session.submitted
+    assert path == "v1/models/gibbs/batch/structures"
+    assert not {"complexes", "templates", "sequences"} & body.keys()
+    first, second = body["reference_structures"]
+    assert first.keys() == {"structure_file", "prompt_id", "constraint", "temperature"}
+    assert first["temperature"] == 310
+    assert second == {"job_id": JOB_ID, "prompt_id": PROMPT_ID}
+    assert body["temperature"] == 300
+
+
+def test_gibbs_requires_a_prompt(models_session):
+    with pytest.raises(ValueError, match=r"inputs\[0\]\.prompt is required"):
+        ModelsAPI(models_session.session).gibbs.sample(
+            [GibbsInput(JOB_ID, prompt=None)]  # ty: ignore[invalid-argument-type]
+        )
+    models_session.session.post.assert_not_called()
+
+
 @pytest.mark.parametrize("seed", [0, 7])
 def test_explicit_seed_value_is_sent(models_session, seed):
     ModelsAPI(models_session.session).bioemu_v1_1.sample(
@@ -248,6 +293,7 @@ def test_a_none_seed_is_not_sent(models_session):
         ("alphaflow-md-base-v1", "num_steps", 101),
         ("esmflow-md-base-v1", "tmax", 0),
         ("esmflow-md-distilled-v1", "num_samples", 251),
+        ("gibbs", "temperature", 0),
     ],
 )
 def test_out_of_range_controls_fail_the_card_schema(

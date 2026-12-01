@@ -21,6 +21,7 @@ from openprotein.models import (
     ESMFlow,
     ESMFold,
     ESMFold2,
+    Gibbs,
     GPModel,
     MiniFold,
     Model,
@@ -81,6 +82,7 @@ HANDLES: dict[str, type[Model]] = {
     "alphaflow-md-distilled-v1": AlphaFlow,
     "esmflow-md-base-v1": ESMFlow,
     "esmflow-md-distilled-v1": ESMFlow,
+    "gibbs": Gibbs,
 }
 
 MODEL_ACCESSORS = [
@@ -128,6 +130,7 @@ MODEL_ACCESSORS = [
     ("alphaflow_md_distilled_v1", "alphaflow-md-distilled-v1"),
     ("esmflow_md_base_v1", "esmflow-md-base-v1"),
     ("esmflow_md_distilled_v1", "esmflow-md-distilled-v1"),
+    ("gibbs", "gibbs"),
 ]
 
 
@@ -199,7 +202,7 @@ def test_a_listed_id_without_an_accessor_is_a_plain_model(models_session):
     assert (type(handle), handle.id) == (Model, "other-model")
 
 
-@pytest.mark.parametrize("model_id", ["not-a-model", "esm2"])
+@pytest.mark.parametrize("model_id", ["not-a-model", "esm2", "gibbs"])
 def test_get_model_refuses_an_unlisted_id(mock_session, model_id):
     _not_found(mock_session)
 

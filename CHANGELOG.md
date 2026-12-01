@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.0 (2026-12-01)
+
+
+### Features
+
+* **models:** sample structure ensembles with gibbs
+
 ## 0.19.0 (2026-12-01)
 
 

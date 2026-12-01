@@ -126,3 +126,26 @@ def test_flow_samples_from_a_reference_structure(
 
     _assert_ensembles(structures, [BASE_SEQUENCE], NUM_SAMPLES)
     _assert_flow_outputs(future, BASE_SEQUENCE)
+
+
+@pytest.mark.e2e
+def test_gibbs_samples_one_ensemble_per_reference(
+    session: OpenProtein,
+    msa: MSAFuture,
+    reference: Protein,
+    reference_fold: StructurePredictionFuture,
+):
+    prompt = msa.sample_prompt(num_sequences=16, random_seed=SEED)
+    prompt.wait_until_done(timeout=TIMEOUT)
+    gibbs = session.models.gibbs
+    future = gibbs.sample(
+        [
+            gibbs.Input(reference, prompt=prompt),
+            gibbs.Input(reference_fold, prompt=prompt),
+        ],
+        num_samples=NUM_SAMPLES,
+    )
+
+    structures = future.wait(timeout=TIMEOUT)
+
+    _assert_ensembles(structures, [BASE_SEQUENCE, BASE_SEQUENCE], NUM_SAMPLES)
