@@ -10575,7 +10575,7 @@
       ],
       "type": "string"
      },
-     "n_samples": {
+     "num_samples": {
       "default": 1,
       "description": "Samples per complex.",
       "maximum": 250,

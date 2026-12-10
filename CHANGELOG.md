@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.21.0 (2026-12-10)
+
+
+### Features
+
+* **models:** name bioemu2's sample count num_samples
+
+### Deprecations
+
+* **models:** `n_samples=` on `BioEmu2.sample`: use `num_samples=`. The old name still works, warns with a `FutureWarning`, and is removed in 0.22.0.
+
 ## 0.20.1 (2026-12-01)
 
 

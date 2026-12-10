@@ -48,6 +48,8 @@ SDK_ARGS = {
 }
 #: params a verb converts before sending
 CONVERTED = {"templates"}
+#: deprecated params a verb still reads under the card's name
+DEPRECATED = {"n_samples"}
 VERBS = {
     "batch/embeddings": "embed",
     "batch/logits": "logits",
@@ -116,7 +118,7 @@ def test_a_verb_names_defaults_and_documents_its_params(model_id, path, schema):
     exposed = _exposed(handle, path, schema)
 
     assert exposed <= set(named), f"missing {sorted(exposed - set(named))}"
-    extra = set(named) - SDK_ARGS - set(props)
+    extra = set(named) - SDK_ARGS - DEPRECATED - set(props)
     assert not extra, f"{model_id} {path} takes no {sorted(extra)}"
     assert {n: named[n].default for n in exposed} == {
         n: props[n].get("default") for n in exposed

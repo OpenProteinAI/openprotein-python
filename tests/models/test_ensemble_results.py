@@ -69,7 +69,7 @@ def _submit(models, model_id, reference):
         entry = BioEmuInput(sequence, msa=MSA_ID)
     elif model_id == "bioemu2":
         entry = BioEmu2Input(sequence, msa=MSA_ID)
-        return handle.sample([entry, entry], n_samples=2, random_seed=7)
+        return handle.sample([entry, entry], num_samples=2, random_seed=7)
     elif model_id.startswith("alphaflow-"):
         entry = AlphaFlowInput(sequence, msa=MSA_ID)
     else:

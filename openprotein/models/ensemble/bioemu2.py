@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
+from openprotein import _deprecation
 from openprotein.jobs import futures
 
 from . import _inputs
@@ -46,13 +47,14 @@ class BioEmu2(StructureEnsemblePredictionModel):
     def sample(
         self,
         inputs: Sequence[BioEmu2Input],
-        n_samples: int = 1,
+        num_samples: int = 1,
         mode: Literal["structure", "equilibrium"] = "equilibrium",
         num_steps: int = 200,
         step_scale: float | None = None,
         constraints: list[dict[str, Any]] | None = None,
         allow_msa_seed_mismatch: bool = False,
         random_seed: int | None = None,
+        n_samples: int | None = None,
     ) -> futures.StructurePredictionFuture:
         """Sample one ensemble per input.
 
@@ -60,7 +62,7 @@ class BioEmu2(StructureEnsemblePredictionModel):
         ----------
         inputs : sequence of BioEmu2Input
             One entry per ensemble.
-        n_samples : int
+        num_samples : int
             Conformations to sample per input.
         mode : {"equilibrium", "structure"}
             ``equilibrium`` samples the approximate equilibrium ensemble;
@@ -81,6 +83,11 @@ class BioEmu2(StructureEnsemblePredictionModel):
         random_seed : int or None
             Random seed. ``None`` lets the model pick its own, so every call
             is a fresh sample.
+        n_samples : int or None
+            Conformations to sample per input.
+
+            .. deprecated:: 0.21.0
+                Use ``num_samples``.
 
         Returns
         -------
@@ -94,7 +101,7 @@ class BioEmu2(StructureEnsemblePredictionModel):
         >>> bioemu2 = session.models.bioemu2
         >>> future = bioemu2.sample(
         ...     [bioemu2.Input(sequence=sequence, msa=msa)],
-        ...     n_samples=10,
+        ...     num_samples=10,
         ... )
         >>> ensembles = future.get()
 
@@ -102,9 +109,17 @@ class BioEmu2(StructureEnsemblePredictionModel):
 
         >>> future = bioemu2.sample(
         ...     [bioemu2.Input(sequence=s, msa=None) for s in sequences],
-        ...     n_samples=10,
+        ...     num_samples=10,
         ... )
         """
+        if n_samples is not None:
+            _deprecation.warn_deprecated(
+                "BioEmu2.sample(n_samples=...)",
+                "`num_samples`",
+                since="0.21.0",
+                removed_in="0.22.0",
+            )
+            num_samples = n_samples
         complexes = [
             _inputs.protein_complex(
                 _inputs.sequence_text(entry.sequence, f"inputs[{i}].sequence"),
@@ -115,7 +130,7 @@ class BioEmu2(StructureEnsemblePredictionModel):
         ]
         return self._sample(
             complexes=complexes,
-            n_samples=n_samples,
+            num_samples=num_samples,
             mode=mode,
             num_steps=num_steps,
             step_scale=step_scale,
