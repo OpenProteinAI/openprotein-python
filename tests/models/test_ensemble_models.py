@@ -65,7 +65,7 @@ CARD_DEFAULTS = {
     },
     Gibbs: {"num_samples": 1, "temperature": 300, "random_seed": None},
     BioEmu2: {
-        "n_samples": 1,
+        "num_samples": 1,
         "mode": "equilibrium",
         "num_steps": 200,
         "step_scale": None,
@@ -293,7 +293,7 @@ def test_bioemu2_sends_one_protein_per_input_and_its_controls(models_session):
             BioEmu2Input(b"ACDE", msa=Protein.single_sequence_mode),
             BioEmu2Input(Protein(sequence="GG"), msa=None),
         ],
-        n_samples=5,
+        num_samples=5,
         mode="structure",
         num_steps=50,
         step_scale=1.2,
@@ -308,7 +308,7 @@ def test_bioemu2_sends_one_protein_per_input_and_its_controls(models_session):
             [{"protein": {"id": "A", "sequence": sequence, "msa_id": msa}}]
             for sequence, msa in (("MKT", MSA_ID), ("ACDE", None), ("GG", None))
         ],
-        "n_samples": 5,
+        "num_samples": 5,
         "mode": "structure",
         "num_steps": 50,
         "step_scale": 1.2,
@@ -316,6 +316,15 @@ def test_bioemu2_sends_one_protein_per_input_and_its_controls(models_session):
         "allow_msa_seed_mismatch": True,
         "random_seed": 3,
     }
+
+
+def test_bioemu2_n_samples_is_a_deprecated_num_samples(models_session):
+    with pytest.warns(FutureWarning, match="n_samples"):
+        ModelsAPI(models_session.session).bioemu2.sample(
+            [BioEmu2Input("MKT", msa=None)], n_samples=4
+        )
+    _, body = models_session.submitted
+    assert body["num_samples"] == 4 and "n_samples" not in body
 
 
 @pytest.mark.parametrize("seed", [0, 7])
