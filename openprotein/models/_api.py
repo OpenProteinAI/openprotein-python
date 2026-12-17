@@ -127,5 +127,12 @@ def get_fitted(session: APISession, family: str, model_id: str) -> dict[str, Any
     return read(session, fitted_path(family, model_id)).json()
 
 
+def update_fitted(
+    session: APISession, family: str, model_id: str, body: dict[str, Any]
+) -> dict[str, Any]:
+    """Rename or describe a fitted model; returns its card as served."""
+    return session.patch(fitted_path(family, model_id), json=body).json()
+
+
 def delete_fitted(session: APISession, family: str, model_id: str) -> None:
     session.delete(fitted_path(family, model_id))

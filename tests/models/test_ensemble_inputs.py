@@ -109,7 +109,11 @@ def test_reference_requires_coordinates():
 
 
 def test_gibbs_preserves_multichain_declared_sequences(ensemble_reference):
-    path = DATA / "boltzgen_entity_one_letter_missing_residues.cif"
+    path = (
+        Path(__file__).parents[1]
+        / "data"
+        / "boltzgen_entity_one_letter_missing_residues.cif"
+    )
     gapped = Complex.from_filepath(path, verbose=False).get_proteins()["B"]
     reference = Complex({"A": ensemble_reference, "B": gapped})
     parsed = Structure.from_string(
@@ -122,15 +126,10 @@ def test_gibbs_preserves_multichain_declared_sequences(ensemble_reference):
 
 
 @pytest.mark.parametrize("filename", ["1A3N.cif", "1MSW.cif"])
-def test_flow_rejects_present_nonprotein_chains(filename):
-    reference = Structure.from_filepath(DATA / filename, verbose=False)
-    with pytest.raises(ValueError, match="non-protein"):
-        _flow(reference, "MKT")
-
-
-@pytest.mark.parametrize("filename", ["1A3N.cif", "1MSW.cif"])
 def test_gibbs_rejects_present_nonprotein_chains(filename):
-    reference = Structure.from_filepath(DATA / filename, verbose=False)
+    reference = Structure.from_filepath(
+        Path(__file__).parents[1] / "data" / filename, verbose=False
+    )
     with pytest.raises(ValueError, match="non-protein"):
         _ensemble_inputs.gibbs_structure(reference, FIELD)
 

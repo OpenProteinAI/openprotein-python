@@ -6,7 +6,7 @@ from typing import Any
 from openprotein.align import AlignAPI, MSAFuture
 from openprotein.base import APISession
 from openprotein.data.msa import MSA
-from openprotein.fold import _request as request
+from openprotein.fold import request
 from openprotein.fold.complex import id_generator
 from openprotein.molecules import DNA, RNA, Complex, Ligand, Protein
 from openprotein.molecules.template import Template

@@ -117,7 +117,7 @@ def test_a_legacy_input_read_warns_once_with_the_replacement_for_its_input_type(
     messages = [str(w.message) for w in caught if w.category is FutureWarning]
     assert messages == [
         (
-            f"`{qualified}` is deprecated since 0.18.0 and will be removed in "
+            f"`{qualified}` is deprecated since 0.18.0 and may be removed as early as "
             f"0.19.0. Use {replacement}."
         )
     ]

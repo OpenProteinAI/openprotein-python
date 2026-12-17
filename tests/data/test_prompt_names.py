@@ -15,8 +15,8 @@ def test_prompt_summary_resolves_to_prompt_metadata_and_warns(module):
     assert resolved is PromptMetadata
     assert [str(w.message) for w in record] == [
         (
-            f"`{module}.PromptSummary` is deprecated since 0.18.2 and will be removed "
-            "in 0.19.0. Use `openprotein.data.PromptMetadata`."
+            f"`{module}.PromptSummary` is deprecated since 0.18.2 and may be removed "
+            "as early as 0.19.0. Use `openprotein.data.PromptMetadata`."
         )
     ]
     assert record[0].filename == __file__

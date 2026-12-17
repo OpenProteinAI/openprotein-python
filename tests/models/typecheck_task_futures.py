@@ -65,10 +65,13 @@ from openprotein.molecules import Complex
 
 
 def task_result_types(
-    embedding: EmbeddingFuture, design: StructureDesignFuture
+    embedding: EmbeddingFuture, design: StructureDesignFuture, name: str | None
 ) -> None:
     assert_type(embedding.get(), list[np.ndarray])
     assert_type(embedding.get_item(0), np.ndarray)
+    assert_type(embedding.units[0].get(), np.ndarray)
+    assert_type(embedding.units[0].wait(), np.ndarray)
+    assert_type(embedding.units[0].get(name), Any)
     assert_type(design.get(), list[Complex])
     assert_type(design.wait(), list[Complex])
     assert_type(design[0], Complex)

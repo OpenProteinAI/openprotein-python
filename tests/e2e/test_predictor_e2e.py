@@ -471,7 +471,8 @@ def test_predictor_training_kernels(
 ):
     """
     Train a GP predictor with each exposed kernel and confirm the backend
-    accepts the kernel (and its hyperparameters) and returns valid predictions.
+    accepts the kernel (and its hyperparameters), returns valid predictions and
+    reports the hyperparameters that kernel has.
     """
     embedding_model = session.embedding.esm2
     property_name = assay_small.measurement_names[0]

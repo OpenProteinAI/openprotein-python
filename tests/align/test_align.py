@@ -56,7 +56,7 @@ def test_upload_msa_posts_the_file_as_a_ready_made_msa(
         future = align_api.upload_msa(msa_file)
 
     expected = (
-        "`AlignAPI.upload_msa` is deprecated since 0.18.0 and will be removed in "
+        "`AlignAPI.upload_msa` is deprecated since 0.18.0 and may be removed as early as "
         "0.19.0. Use `session.data.MSA.create` and `MSA.sample_prompt`."
     )
     assert [str(w.message) for w in record] == [expected]
@@ -175,8 +175,8 @@ def test_align_api_file_methods_warn_with_the_sequence_based_replacement(
     with patch.object(AlignAPI, method), pytest.warns(FutureWarning) as record:
         getattr(align_api, f"{method}_file")(io.BytesIO(b">a\nACGT\n"))
     expected = (
-        f"`AlignAPI.{method}_file` is deprecated since 0.18.0 and will be removed "
-        f"in 0.19.0. Use `AlignAPI.{method}` with sequences and names."
+        f"`AlignAPI.{method}_file` is deprecated since 0.18.0 and may be removed "
+        f"as early as 0.19.0. Use `AlignAPI.{method}` with sequences and names."
     )
     assert [str(w.message) for w in record] == [expected]
     assert record[0].filename == __file__

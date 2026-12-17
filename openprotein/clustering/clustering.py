@@ -60,8 +60,34 @@ class ClusteringAPI:
         assay: AssayDataset | AssayMetadata | str | None = None,
         **kwargs,
     ) -> HierarchicalClusteringFuture:
-        """Fit a hierarchical clustering on sequences, returning a future
-        that resolves to a HierarchicalClusteringResult (scipy linkage + leaf order)."""
+        """Fit hierarchical clustering and return a result future.
+
+        Parameters
+        ----------
+        model : EmbeddingModel, SVDModel or str
+            Feature model handle or ID. IDs require ``feature_type``; handles
+            determine it from their type.
+        reduction : Reduction or ReductionType, optional
+            Required for PLM features; must be None for SVD features.
+        feature_type : Feature or FeatureType, optional
+            PLM or SVD, required when ``model`` is an ID.
+        linkage_method : LinkageMethod or str, optional
+            Linkage method. Ward, centroid and median require Euclidean metric.
+        metric : Metric or str, optional
+            Distance metric; defaults to Euclidean.
+        sequences : list of str or bytes, optional
+            Explicit sequences. If supplied, the list must have 2 to 10,000
+            entries and cannot be combined with ``assay``.
+        assay : AssayDataset, AssayMetadata or str, optional
+            Assay handle, metadata or ID, instead of explicit sequences.
+        **kwargs
+            Additional clustering parameters.
+
+        Returns
+        -------
+        HierarchicalClusteringFuture
+            Future resolving to a linkage and leaf order.
+        """
         assay_id = (
             assay.assay_id
             if isinstance(assay, AssayMetadata)

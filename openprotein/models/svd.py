@@ -64,6 +64,8 @@ class _SVDRecord(BaseModel):
         Description of the fitted model.
     created_at : datetime or None
         Creation time of the fitted model.
+    components_value : dict of str to Any or None
+        Stored basis descriptor.
     """
 
     id: str
@@ -74,6 +76,7 @@ class _SVDRecord(BaseModel):
     name: str | None = None
     description: str | None = None
     created_at: datetime | None = None
+    components_value: dict[str, Any] | None = None
 
 
 def _record(card: dict[str, Any]) -> _SVDRecord:
@@ -131,6 +134,16 @@ class SVDModel(Model):
         """Rank of the fitted basis."""
         return self._svd_record.n_components
 
+    @property
+    def name(self) -> str | None:
+        """The name given to this SVD, if any."""
+        return self._svd_record.name
+
+    @property
+    def description(self) -> str | None:
+        """The description given to this SVD, if any."""
+        return self._svd_record.description
+
     def transform(
         self, data: list[str] | list[bytes] | AssayDataset
     ) -> futures.EmbeddingFuture:
@@ -182,6 +195,34 @@ class SVDModel(Model):
             period=period,
             alpha=alpha,
         )
+
+    def update(
+        self, name: str | None = None, description: str | None = None
+    ) -> SVDModel:
+        """
+        Rename or describe this SVD.
+
+        Parameters
+        ----------
+        name : str, optional
+            New name. Left unchanged when None.
+        description : str, optional
+            New description. Left unchanged when None.
+
+        Returns
+        -------
+        SVDModel
+            This SVD, with its record and metadata as the server returned them.
+        """
+        body = {
+            key: value
+            for key, value in {"name": name, "description": description}.items()
+            if value is not None
+        }
+        served = _api.update_fitted(self.session, _FAMILY, self.id, body)
+        self._record = _record(served)
+        self._metadata = ModelMetadata.model_validate(served)
+        return self
 
     def delete(self) -> None:
         """Delete this fitted SVD from the caller's model listing."""

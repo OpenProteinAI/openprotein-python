@@ -121,12 +121,44 @@ class DesignFuture(StreamingFuture, Future):
         return api.design_delete(session=self.session, design_id=self.id)
 
     def stream(self, step: int | None = None) -> Iterator[DesignResult]:
+        """Stream design rows, optionally selecting a step.
+
+        Parameters
+        ----------
+        step : int, optional
+            Ordinary steps are one-based. ``-1`` is passed unchanged; None
+            leaves the step query parameter unspecified.
+
+        Returns
+        -------
+        Iterator[DesignResult]
+            Decoded design rows.
+        """
         stream = api.designer_get_design_results(
             session=self.session, design_id=self.id, step=step
         )
         return api.decode_design_results_stream(data=stream)
 
     def get(self, verbose: bool = False, **kwargs) -> list[DesignResult]:
+        """Read design rows into a list.
+
+        Parameters
+        ----------
+        verbose : bool, optional
+            Show retrieval progress.
+        **kwargs
+            Arguments passed to ``stream``, such as ``step``.
+
+        Returns
+        -------
+        list[DesignResult]
+            Rows consumed from the stream.
+
+        Raises
+        ------
+        JobFailedException
+            If the stored job status is failure.
+        """
         return super().get(verbose, **kwargs)
 
     def get_assay(self) -> AssayDataset:

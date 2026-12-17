@@ -10,6 +10,8 @@ from openprotein.errors import HTTPError, JobOutputsNotReady
 from .api import job_get
 from .schemas import Job, _UnitRecord
 
+_UNIT_STATUSES = {"PENDING", "RUNNING", "SUCCESS", "FAILURE", "CANCELED"}
+
 
 def operation_job(
     session: APISession, body: dict[str, Any], id_key: str
@@ -112,22 +114,25 @@ def job_output_get(
         if exc.status_code != 409:
             raise
         try:
-            detail = exc.response.json()["detail"]
-        except (ValueError, KeyError, TypeError):
-            detail = None
+            body = exc.response.json()
+        except ValueError:
+            body = None
+        body = body if isinstance(body, dict) else {}
+        detail = body.get("detail")
         if not isinstance(detail, str) or not detail:
             detail = f"unit {position} of job {job_id} is not complete yet"
-        raise JobOutputsNotReady(detail) from exc
+        status = body.get("status")
+        if not isinstance(status, str):
+            # A server that names the status only in its detail ends it with it.
+            last = detail.rsplit(" ", 1)[-1]
+            status = last if last in _UNIT_STATUSES else None
+        error = body.get("error")
+        raise JobOutputsNotReady(
+            detail,
+            status=status if isinstance(status, str) else None,
+            error=error if isinstance(error, dict) else None,
+        ) from exc
     return dict(response.json())
-
-
-def job_unit_page(
-    session: APISession, job_id: str, *, position: int | None = None
-) -> dict[str, Any]:
-    kwargs: dict[str, Any] = (
-        {} if position is None else {"params": {"after_position": position}}
-    )
-    return dict(session.get(f"v1/jobs/{job_id}/units", **kwargs).json())
 
 
 def get_unit(session: APISession, job_id: str, position: int) -> _UnitRecord:

@@ -1,8 +1,10 @@
 """OpenDDE."""
 
+from collections.abc import Sequence
 from typing import Any
 
 from openprotein.jobs import futures
+from openprotein.molecules import Complex, Protein
 
 from .base import StructurePredictionModel
 
@@ -26,6 +28,7 @@ class OpenDDE(StructurePredictionModel):
         num_steps: int = 200,
         num_recycles: int = 10,
         random_seed: int | None = None,
+        templates: Sequence[Protein | Complex | Any] | None = None,
         allow_msa_seed_mismatch: bool = False,
         **params: Any,
     ) -> futures.StructurePredictionFuture:
@@ -43,6 +46,10 @@ class OpenDDE(StructurePredictionModel):
             Recycling steps, at least 1.
         random_seed : int or None
             Random seed, from 0 to 2**31 - 1. ``None`` draws a fresh one.
+        templates : sequence of Protein, Complex or Template, or None
+            mmCIF structures to template protein chains on, at most 4 per
+            protein entity (copies of an entity share the limit). Templated
+            chains need at least 6 residues.
         allow_msa_seed_mismatch : bool
             Fold a protein against an MSA built for a different sequence of
             the same length, such as a point mutant against its wild-type MSA.
@@ -61,6 +68,7 @@ class OpenDDE(StructurePredictionModel):
             num_steps=num_steps,
             num_recycles=num_recycles,
             random_seed=random_seed,
+            templates=templates,
             allow_msa_seed_mismatch=allow_msa_seed_mismatch,
             **params,
         )

@@ -40,10 +40,22 @@ class Prompt(_Resource[PromptMetadata]):
     lists the caller's and ``session.data.Prompt(id=...)`` loads one. Iterating
     it yields its replicates, read on first use.
 
+    Parameters
+    ----------
+    id : str
+        Id of the prompt to load.
+
     See Also
     --------
     openprotein.prompt.Prompt : A prompt created from sequences and structures
         with ``session.prompt.create_prompt``.
+
+    Examples
+    --------
+    >>> prompt = session.data.Prompt.create([open("prompt.fasta").read()])
+    >>> prompt = session.data.Prompt(id=prompt.id)
+    >>> replicates = list(prompt)
+    >>> session.data.Prompt.list()
     """
 
     _replicates: builtins.list[builtins.list[str]] | None = None

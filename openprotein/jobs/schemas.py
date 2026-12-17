@@ -113,6 +113,7 @@ class Job(BaseModel):
     prerequisite_job_id: str | None = None
     progress_message: str | None = None
     progress_counter: int | None = None
+    unit_count: int | None = None
     sequence_length: int | None = None
     failure_message: str | None = None
     name: str | None = None
@@ -186,6 +187,13 @@ class BatchJob(BaseModel):
 
 
 _UNIT_STATUS_ALIASES = {"FAILED": "FAILURE", "READY": "PENDING"}
+
+
+def _unit_status(value: str | None) -> JobStatus:
+    """A unit's status in the job vocabulary; unnamed reads as pending."""
+    if value is None:
+        return JobStatus.PENDING
+    return JobStatus(_UNIT_STATUS_ALIASES.get(value, value))
 
 
 class _UnitRecord(BaseModel):

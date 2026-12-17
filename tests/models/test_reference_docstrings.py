@@ -1,4 +1,5 @@
 import re
+from functools import cached_property
 from inspect import cleandoc
 
 import pytest
@@ -26,6 +27,8 @@ def _own_doc(cls: type, name: str) -> str:
     member = vars(cls)[name]
     if isinstance(member, property):
         member = member.fget
+    elif isinstance(member, cached_property):
+        member = member.func
     elif isinstance(member, (classmethod, staticmethod)):
         member = member.__func__
     assert member is not None

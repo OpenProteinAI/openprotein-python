@@ -1,6 +1,7 @@
 """Structure prediction handles shape inputs into complexes and run each model's checks."""
 
 from datetime import datetime, timezone
+from functools import cached_property
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -215,7 +216,9 @@ def test_boltz2_properties_are_sent_as_given(models, models_session):
     assert models_session.submitted[1]["properties"] == properties
 
 
-@pytest.mark.parametrize("handle", ["boltz2", "protenix", "protenix_v2"])
+@pytest.mark.parametrize(
+    "handle", ["boltz2", "protenix", "protenix_v2", "opendde", "opendde_abag"]
+)
 def test_templates_become_template_queries(handle, models, models_session):
     protein = Protein(sequence="ARNDCQ")
     protein.msa = Protein.single_sequence_mode
@@ -361,8 +364,8 @@ OPENDDE = [("opendde", "opendde"), ("opendde_abag", "opendde-abag")]
 @pytest.mark.parametrize(("attr", "model_id"), OPENDDE)
 def test_opendde_accessors_are_annotated_opendde_handles(attr, model_id):
     prop = vars(ModelsAPI)[attr]
-    assert isinstance(prop, property)
-    assert prop.fget.__annotations__["return"] in (OpenDDE, "OpenDDE")
+    assert isinstance(prop, cached_property)
+    assert prop.func.__annotations__["return"] in (OpenDDE, "OpenDDE")
 
 
 @pytest.mark.parametrize(("attr", "model_id"), OPENDDE)

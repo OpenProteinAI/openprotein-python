@@ -32,7 +32,7 @@ def data() -> DataAPI:
 
 def _message(name: str, use: str) -> str:
     return (
-        f"`{name}` is deprecated since 0.18.0 and will be removed in 0.19.0. "
+        f"`{name}` is deprecated since 0.18.0 and may be removed as early as 0.19.0. "
         f"Use `{use}`."
     )
 
@@ -69,14 +69,6 @@ def test_list_returns_the_assays_and_names_assay_list(data):
     _one_warning(record, "session.data.list", "session.data.Assay.list")
 
 
-def test_len_counts_the_assays_and_names_the_list(data):
-    data.session.get.return_value.json.return_value = [METADATA, METADATA]
-    with pytest.warns(FutureWarning) as record:
-        count = len(data)
-    assert count == 2
-    _one_warning(record, "len(session.data)", "len(session.data.Assay.list())")
-
-
-@pytest.mark.parametrize("verb", ["create", "get", "list", "load_assay", "__len__"])
+@pytest.mark.parametrize("verb", ["create", "get", "list", "load_assay"])
 def test_each_docstring_marks_the_deprecation(verb):
     assert ".. deprecated:: 0.18.0" in getattr(DataAPI, verb).__doc__

@@ -19,7 +19,23 @@ from pydantic import (
     model_validator,
 )
 
-CHAIN_ID = re.compile(r"[A-Za-z0-9]{1,5}")
+__all__ = [
+    "DNA",
+    "RNA",
+    "ChainId",
+    "Entity",
+    "Ligand",
+    "MsaChain",
+    "MsaProteinChain",
+    "MsaProteinLigandChain",
+    "NoMsaChain",
+    "Protein",
+    "ProteinChain",
+    "ProteinWithMSA",
+    "complex_chain_ids",
+]
+
+_CHAIN_ID = re.compile(r"[A-Za-z0-9]{1,5}")
 
 
 def _check_chain_id(value: str | list[str]) -> str | list[str]:
@@ -27,7 +43,7 @@ def _check_chain_id(value: str | list[str]) -> str | list[str]:
     if not ids:
         raise ValueError("an entity needs at least one chain id")
     for chain_id in ids:
-        if not CHAIN_ID.fullmatch(chain_id):
+        if not _CHAIN_ID.fullmatch(chain_id):
             raise ValueError(
                 f"invalid chain id {chain_id!r}: expected one to five letters or digits"
             )

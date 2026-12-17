@@ -16,7 +16,7 @@ from openprotein.errors import JobFailedException
 
 from . import _api, _decode, _storage, api
 from .futures import Future
-from .schemas import Job, JobStatus, JobType, _UnitRecord
+from .schemas import Job, JobStatus, JobType
 
 __all__ = ["JobsAPI"]
 
@@ -26,7 +26,7 @@ class _JobOutput:
     """One decoded canonical output at its original position."""
 
     position: int
-    unit_id: str
+    unit_id: str | None
     value: Any
 
 
@@ -167,7 +167,7 @@ class JobsAPI:
         )
         return _JobOutput(
             position=position,
-            unit_id=str(entry["unit_id"]),
+            unit_id=entry.get("unit_id"),
             value=_decode.decode_value(value, storage),
         )
 
@@ -180,24 +180,6 @@ class JobsAPI:
             output_name,
             _api.job_output_get(self.session, job_id, output_name, position),
         )
-
-    def _iter_job_units(self, job_id: str) -> Iterator[_UnitRecord]:
-        """Read the job's unit records in position order, without waiting for outputs."""
-        position: int | None = None
-        while True:
-            page = _api.job_unit_page(self.session, job_id, position=position)
-            for item in page.get("units", []):
-                yield _UnitRecord.model_validate(item)
-            next_position = page.get("next_position")
-            if next_position is None:
-                return
-            if (
-                type(next_position) is not int
-                or next_position < 0
-                or (position is not None and next_position <= position)
-            ):
-                raise ValueError("invalid unit metadata pagination position")
-            position = next_position
 
     def get_job_args(self, job_id: str) -> dict[str, Any]:
         return api.job_args_get(session=self.session, job_id=job_id)

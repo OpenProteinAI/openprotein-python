@@ -325,6 +325,10 @@ class Criterion(RootModel):
     """
     Class representing a logical AND of subcriteria.
 
+    Use ``&`` to combine subcriteria of the same type. Model and mutation
+    count subcriteria cannot be AND-ed in one group; use ``|`` for separate
+    groups.
+
     Attributes
     ----------
     root : list of Subcriterion
@@ -388,6 +392,9 @@ class Criterion(RootModel):
 class Criteria(RootModel):
     """
     Class representing a logical OR of criteria.
+
+    Use ``|`` to combine criterion groups. Multiplying a ``ModelCriterion``
+    by a weight updates that criterion in place.
 
     Attributes
     ----------
@@ -642,6 +649,31 @@ class DesignJob(Job):
 
 
 class DesignResult(NamedTuple):
+    """One row of design output.
+
+    Attributes
+    ----------
+    step : int
+        One-based design step associated with the row.
+    sample_index : int
+        One-based sample index in the design.
+    sequence : str
+        Designed sequence.
+    scores : numpy.ndarray
+        Scores for the criterion groups.
+    subscores : numpy.ndarray
+        Subscores for the flattened subcriteria.
+    means : numpy.ndarray
+        Means for model subcriteria.
+    vars : numpy.ndarray
+        Variances for model subcriteria.
+
+    Notes
+    -----
+    The meanings and axes of the score arrays depend on the design output and
+    are not specified by this type.
+    """
+
     step: int
     sample_index: int
     sequence: str

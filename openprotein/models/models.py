@@ -82,7 +82,9 @@ class ModelsAPI:
 
     ``list_models`` lists available cards, and ``get_model`` loads a handle by
     model identifier. Named properties provide handles for common models and
-    estimators for fitting SVD, UMAP and Gaussian process models.
+    estimators for fitting SVD, UMAP and Gaussian process models. Inspect a
+    handle's ``methods`` for supported methods; inherited methods are not
+    supported by every model.
     """
 
     def __init__(self, session: APISession):
@@ -110,297 +112,297 @@ class ModelsAPI:
         """A GP to train, a trained one by ``id``, or ``list`` the caller's."""
         return estimators.GP._bind(self.session)
 
-    @property
+    @cached_property
     def rfdiffusion(self) -> RFdiffusion:
         """``rfdiffusion``."""
         return self._handle("rfdiffusion", RFdiffusion)
 
-    @property
+    @cached_property
     def proteinmpnn(self) -> ProteinMPNN:
         """``proteinmpnn``."""
         return self._handle("proteinmpnn", ProteinMPNN)
 
-    @property
+    @cached_property
     def solublempnn(self) -> ProteinMPNN:
         """``solublempnn``."""
         return self._handle("solublempnn", ProteinMPNN)
 
-    @property
+    @cached_property
     def boltzgen(self) -> BoltzGen:
         """``boltzgen``."""
         return self._handle("boltzgen", BoltzGen)
 
-    @property
+    @cached_property
     def esmif1(self) -> ESMIF1:
         """``esm-if1``."""
         return self._handle("esm-if1", ESMIF1)
 
-    @property
+    @cached_property
     def esm_if1(self) -> ESMIF1:
         """``esm-if1``."""
         return self.esmif1
 
-    @property
+    @cached_property
     def poet2(self) -> PoET2:
         """``poet-2``."""
         return self._handle("poet-2", PoET2)
 
-    @property
+    @cached_property
     def poet_2(self) -> PoET2:
         """``poet-2``."""
         return self.poet2
 
-    @property
+    @cached_property
     def poet(self) -> PoET:
         """``poet``."""
         return self._handle("poet", PoET)
 
-    @property
+    @cached_property
     def prot_seq(self) -> ProtSeq:
         """``prot-seq``."""
         return self._handle("prot-seq", ProtSeq)
 
-    @property
+    @cached_property
     def rotaprot_large_uniref50w(self) -> RotaProt:
         """``rotaprot-large-uniref50w``."""
         return self._handle("rotaprot-large-uniref50w", RotaProt)
 
-    @property
+    @cached_property
     def rotaprot_large_uniref90_ft(self) -> RotaProt:
         """``rotaprot-large-uniref90-ft``."""
         return self._handle("rotaprot-large-uniref90-ft", RotaProt)
 
-    @property
+    @cached_property
     def ablang2(self) -> AbLang2:
         """``ablang2``."""
         return self._handle("ablang2", AbLang2)
 
-    @property
+    @cached_property
     def esm1b_t33_650M_UR50S(self) -> ESM1:
         """``esm1b_t33_650M_UR50S``."""
         return self._handle("esm1b_t33_650M_UR50S", ESM1)
 
-    @property
+    @cached_property
     def esm1b(self) -> ESM1:
         """``esm1b_t33_650M_UR50S``."""
         return self.esm1b_t33_650M_UR50S
 
-    @property
+    @cached_property
     def esm1v_t33_650M_UR90S_1(self) -> ESM1:
         """``esm1v_t33_650M_UR90S_1``."""
         return self._handle("esm1v_t33_650M_UR90S_1", ESM1)
 
-    @property
+    @cached_property
     def esm1v(self) -> ESM1:
         """``esm1v_t33_650M_UR90S_1``."""
         return self.esm1v_t33_650M_UR90S_1
 
-    @property
+    @cached_property
     def esm1v_t33_650M_UR90S_2(self) -> ESM1:
         """``esm1v_t33_650M_UR90S_2``."""
         return self._handle("esm1v_t33_650M_UR90S_2", ESM1)
 
-    @property
+    @cached_property
     def esm1v_t33_650M_UR90S_3(self) -> ESM1:
         """``esm1v_t33_650M_UR90S_3``."""
         return self._handle("esm1v_t33_650M_UR90S_3", ESM1)
 
-    @property
+    @cached_property
     def esm1v_t33_650M_UR90S_4(self) -> ESM1:
         """``esm1v_t33_650M_UR90S_4``."""
         return self._handle("esm1v_t33_650M_UR90S_4", ESM1)
 
-    @property
+    @cached_property
     def esm1v_t33_650M_UR90S_5(self) -> ESM1:
         """``esm1v_t33_650M_UR90S_5``."""
         return self._handle("esm1v_t33_650M_UR90S_5", ESM1)
 
-    @property
+    @cached_property
     def esm2_t12_35M_UR50D(self) -> ESM2:
         """``esm2_t12_35M_UR50D``."""
         return self._handle("esm2_t12_35M_UR50D", ESM2)
 
-    @property
+    @cached_property
     def esm2_t30_150M_UR50D(self) -> ESM2:
         """``esm2_t30_150M_UR50D``."""
         return self._handle("esm2_t30_150M_UR50D", ESM2)
 
-    @property
+    @cached_property
     def esm2_t33_650M_UR50D(self) -> ESM2:
         """``esm2_t33_650M_UR50D``."""
         return self._handle("esm2_t33_650M_UR50D", ESM2)
 
-    @property
+    @cached_property
     def esm2(self) -> ESM2:
         """``esm2_t33_650M_UR50D``."""
         return self.esm2_t33_650M_UR50D
 
-    @property
+    @cached_property
     def esm2_t36_3B_UR50D(self) -> ESM2:
         """``esm2_t36_3B_UR50D``."""
         return self._handle("esm2_t36_3B_UR50D", ESM2)
 
-    @property
+    @cached_property
     def esm2_t6_8M_UR50D(self) -> ESM2:
         """``esm2_t6_8M_UR50D``."""
         return self._handle("esm2_t6_8M_UR50D", ESM2)
 
-    @property
+    @cached_property
     def esmc_300m(self) -> ESMC:
         """``esmc-300m``."""
         return self._handle("esmc-300m", ESMC)
 
-    @property
+    @cached_property
     def esmc_600m(self) -> ESMC:
         """``esmc-600m``."""
         return self._handle("esmc-600m", ESMC)
 
-    @property
+    @cached_property
     def esmc_6b(self) -> ESMC:
         """``esmc-6b``."""
         return self._handle("esmc-6b", ESMC)
 
-    @property
+    @cached_property
     def prott5_xl(self) -> ProtT5:
         """``prott5-xl``."""
         return self._handle("prott5-xl", ProtT5)
 
-    @property
+    @cached_property
     def alphafold2(self) -> AlphaFold2:
         """``alphafold2``."""
         return self._handle("alphafold2", AlphaFold2)
 
-    @property
+    @cached_property
     def af2(self) -> AlphaFold2:
         """``alphafold2``."""
         return self.alphafold2
 
-    @property
+    @cached_property
     def boltz_1(self) -> Boltz1:
         """``boltz-1``."""
         return self._handle("boltz-1", Boltz1)
 
-    @property
+    @cached_property
     def boltz1(self) -> Boltz1:
         """``boltz-1``."""
         return self.boltz_1
 
-    @property
+    @cached_property
     def boltz_1x(self) -> Boltz1x:
         """``boltz-1x``."""
         return self._handle("boltz-1x", Boltz1x)
 
-    @property
+    @cached_property
     def boltz1x(self) -> Boltz1x:
         """``boltz-1x``."""
         return self.boltz_1x
 
-    @property
+    @cached_property
     def boltz_2(self) -> Boltz2:
         """``boltz-2``."""
         return self._handle("boltz-2", Boltz2)
 
-    @property
+    @cached_property
     def boltz2(self) -> Boltz2:
         """``boltz-2``."""
         return self.boltz_2
 
-    @property
+    @cached_property
     def esmfold(self) -> ESMFold:
         """``esmfold``."""
         return self._handle("esmfold", ESMFold)
 
-    @property
+    @cached_property
     def esmfold2(self) -> ESMFold2:
         """``esmfold2``."""
         return self._handle("esmfold2", ESMFold2)
 
-    @property
+    @cached_property
     def esmfold2_fast(self) -> ESMFold2:
         """``esmfold2-fast``."""
         return self._handle("esmfold2-fast", ESMFold2)
 
-    @property
+    @cached_property
     def minifold(self) -> MiniFold:
         """``minifold``."""
         return self._handle("minifold", MiniFold)
 
-    @property
+    @cached_property
     def opendde(self) -> OpenDDE:
         """``opendde``."""
         return self._handle("opendde", OpenDDE)
 
-    @property
+    @cached_property
     def opendde_abag(self) -> OpenDDE:
         """``opendde-abag``."""
         return self._handle("opendde-abag", OpenDDE)
 
-    @property
+    @cached_property
     def protenix(self) -> Protenix:
         """``protenix``."""
         return self._handle("protenix", Protenix)
 
-    @property
+    @cached_property
     def protenix_v2(self) -> ProtenixV2:
         """``protenix-v2``."""
         return self._handle("protenix-v2", ProtenixV2)
 
-    @property
+    @cached_property
     def rosettafold_3(self) -> RosettaFold3:
         """``rosettafold-3``."""
         return self._handle("rosettafold-3", RosettaFold3)
 
-    @property
+    @cached_property
     def rf3(self) -> RosettaFold3:
         """``rosettafold-3``."""
         return self.rosettafold_3
 
-    @property
+    @cached_property
     def bioemu_v1_1(self) -> BioEmu:
         """``bioemu-v1-1``."""
         return self._handle("bioemu-v1-1", BioEmu)
 
-    @property
+    @cached_property
     def bioemu(self) -> BioEmu:
         """``bioemu-v1-1``."""
         return self.bioemu_v1_1
 
-    @property
+    @cached_property
     def bioemu2(self) -> BioEmu2:
         """``bioemu2``."""
         return self._handle("bioemu2", BioEmu2)
 
-    @property
+    @cached_property
     def alphaflow_md_base_v1(self) -> AlphaFlow:
         """``alphaflow-md-base-v1``."""
         return self._handle("alphaflow-md-base-v1", AlphaFlow)
 
-    @property
+    @cached_property
     def alphaflow(self) -> AlphaFlow:
         """``alphaflow-md-base-v1``."""
         return self.alphaflow_md_base_v1
 
-    @property
+    @cached_property
     def alphaflow_md_distilled_v1(self) -> AlphaFlow:
         """``alphaflow-md-distilled-v1``."""
         return self._handle("alphaflow-md-distilled-v1", AlphaFlow)
 
-    @property
+    @cached_property
     def esmflow_md_base_v1(self) -> ESMFlow:
         """``esmflow-md-base-v1``."""
         return self._handle("esmflow-md-base-v1", ESMFlow)
 
-    @property
+    @cached_property
     def esmflow(self) -> ESMFlow:
         """``esmflow-md-base-v1``."""
         return self.esmflow_md_base_v1
 
-    @property
+    @cached_property
     def esmflow_md_distilled_v1(self) -> ESMFlow:
         """``esmflow-md-distilled-v1``."""
         return self._handle("esmflow-md-distilled-v1", ESMFlow)
 
-    @property
+    @cached_property
     def gibbs(self) -> Gibbs:
         """``gibbs``."""
         return self._handle("gibbs", Gibbs)
@@ -465,7 +467,7 @@ class ModelsAPI:
 
     def _accessor(self, model_id: str) -> Model | None:
         name = model_id.replace("-", "_")
-        if not isinstance(getattr(type(self), name, None), property):
+        if not isinstance(getattr(type(self), name, None), cached_property):
             return None
         handle = getattr(self, name)
         return handle if isinstance(handle, Model) and handle.id == model_id else None

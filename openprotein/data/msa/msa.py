@@ -50,10 +50,23 @@ class MSA(_Resource[MSAMetadata]):
     caller's and ``session.data.MSA(id=...)`` loads one. Iterating it yields its
     ``(name, sequence)`` rows, read on first use.
 
+    Parameters
+    ----------
+    id : str
+        Id of the MSA to load.
+
     See Also
     --------
     openprotein.align.MSAFuture : The job that builds an MSA. Its id is the id
         of the MSA it stores.
+
+    Examples
+    --------
+    >>> msa = session.data.MSA.create(open("msa.a3m", "rb").read(), format="a3m")
+    >>> msa = session.data.MSA(id=msa.id)
+    >>> for name, sequence in msa:
+    ...     print(name, sequence)
+    >>> session.data.MSA.list()
     """
 
     _rows: builtins.list[tuple[str, str]] | None = None

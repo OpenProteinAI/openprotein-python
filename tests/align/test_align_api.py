@@ -350,8 +350,8 @@ def test_prompt_post_warns_and_samples_through_the_align_route(
         job = prompt_post(mock_session, "msa123", num_sequences=10)
 
     assert str(record[0].message) == (
-        "`openprotein.align.api.prompt_post` is deprecated since 0.18.0 and will be "
-        "removed in 0.19.0. Use `MSAFuture.sample_prompt` or `MSA.sample_prompt`."
+        "`openprotein.align.api.prompt_post` is deprecated since 0.18.0 and may be "
+        "removed as early as 0.19.0. Use `MSAFuture.sample_prompt` or `MSA.sample_prompt`."
     )
     assert record[0].filename == __file__
     args, kwargs = mock_session.post.call_args
@@ -401,8 +401,8 @@ def test_msa_post_warns_and_posts_the_file_as_a_ready_made_msa(
         job = msa_post(mock_session, msa_file)
 
     expected = (
-        "`openprotein.align.api.msa_post` is deprecated since 0.18.0 and will be "
-        "removed in 0.19.0. Use `session.data.MSA.create` for a ready-made MSA, "
+        "`openprotein.align.api.msa_post` is deprecated since 0.18.0 and may be "
+        "removed as early as 0.19.0. Use `session.data.MSA.create` for a ready-made MSA, "
         "or `session.align.create_msa` for a seed."
     )
     assert [str(w.message) for w in record] == [expected]

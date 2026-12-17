@@ -1,5 +1,7 @@
 """OpenDDE all-atom co-folding model for complex structure prediction."""
 
+from collections.abc import Sequence
+
 from pydantic import BaseModel
 
 from openprotein.align import MSAFuture
@@ -7,8 +9,11 @@ from openprotein.fold.common import (
     FoldInput,
     msa_future_to_complex,
     normalize_inputs,
+    normalize_templates,
+    resolve_templates,
     serialize_input,
 )
+from openprotein.molecules import Complex, Protein, Template
 
 from . import api
 from .future import FoldResultFuture
@@ -92,7 +97,8 @@ class OpenDDEModel(FoldModel):
     Class providing inference endpoints for OpenDDE structure prediction.
 
     OpenDDE folds protein, DNA, RNA, ligand and ion entities into a single
-    all-atom complex, optionally conditioned on an MSA per protein chain.
+    all-atom complex, optionally conditioned on an MSA and structure templates
+    per protein chain.
     """
 
     model_id: str = "opendde"
@@ -103,6 +109,7 @@ class OpenDDEModel(FoldModel):
         diffusion_samples: int = 1,
         num_recycles: int = 10,
         num_steps: int = 200,
+        templates: Sequence[Protein | Complex | Template] | None = None,
         seed: int | None = None,
         **_,
     ) -> FoldResultFuture:
@@ -122,6 +129,11 @@ class OpenDDEModel(FoldModel):
             Number of recycling iterations to run.
         num_steps : int
             Number of diffusion sampling steps.
+        templates : Sequence[Protein | Complex | Template] | None
+            List of templates to use for structure prediction. OpenDDE uses at
+            most 4 templates per protein entity; copies of an entity share
+            that limit. Templates must be mmCIF structures and apply to
+            protein chains only.
         seed : int | None
             Seed for the diffusion sampling, from 0 to 2**32 - 1. None lets
             the model pick its own, so every call is a fresh prediction.
@@ -143,6 +155,15 @@ class OpenDDEModel(FoldModel):
         if len(_complexes) == 0:
             raise ValueError("Expected non-empty sequences")
 
+        template_dicts = resolve_templates(
+            session=self.session,
+            templates=normalize_templates(
+                session=self.session,
+                sequences=sequences,
+                templates=templates,
+            ),
+        )
+
         return FoldResultFuture(
             session=self.session,
             job=api.fold_models_post(
@@ -152,6 +173,7 @@ class OpenDDEModel(FoldModel):
                 diffusion_samples=diffusion_samples,
                 num_recycles=num_recycles,
                 num_steps=num_steps,
+                templates=template_dicts or None,
                 seed=seed,
             ),
             complexes=normalized_complexes,

@@ -35,6 +35,21 @@ class Assay(_Resource[AssayMetadata]):
 
     ``session.data.Assay.create`` uploads one, ``session.data.Assay.list`` lists
     the caller's and ``session.data.Assay(id=...)`` loads one.
+
+    Parameters
+    ----------
+    id : str
+        Id of the assay to load.
+
+    Examples
+    --------
+    >>> table = pd.DataFrame({"sequence": ["ACDE", "ACDF"], "activity": [1.2, 0.8]})
+    >>> assay = session.data.Assay.create(table, "stability")
+    >>> assay = session.data.Assay(id=assay.id)
+    >>> assay.measurement_names
+    ['activity']
+    >>> rows = assay.get_slice(0, 10)
+    >>> session.data.Assay.list()
     """
 
     def __init__(

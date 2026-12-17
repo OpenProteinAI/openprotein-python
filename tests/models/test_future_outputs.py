@@ -1,5 +1,6 @@
 import inspect
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -8,6 +9,7 @@ from openprotein.jobs.futures import (
     EmbeddingFuture,
     Future,
     GPFitFuture,
+    PredictionFuture,
     StructureDesignFuture,
     SVDFitFuture,
     UMAPFitFuture,
@@ -18,7 +20,6 @@ from openprotein.models.schemas import MethodDescriptor
 from tests.models.test_future_results import (
     JOB,
     METADATA,
-    UNITS,
     _get_side_effect,
 )
 
@@ -46,7 +47,7 @@ def _fit_job(family: str) -> Job:
 
 
 def test_task_outputs_come_from_the_model_listing_not_the_job_payload(mock_session):
-    mock_session.get.side_effect = _get_side_effect(UNITS, METADATA)
+    mock_session.get.side_effect = _get_side_effect(METADATA)
     job = Job.model_validate(JOB | {"outputs": PAYLOAD_OUTPUTS})
 
     assert Future(mock_session, job).outputs == ["embeddings", "annotations"]
@@ -132,3 +133,35 @@ def test_fit_job_payload_fields_do_not_change_fit_outputs(mock_session):
     future = SVDFitFuture(mock_session, Job.model_validate(payload))
 
     assert future.outputs == ["sequences"]
+
+
+def test_a_fitted_model_job_reads_its_default_output_without_a_model_request(
+    mock_session,
+):
+    job = Job.model_validate(
+        {
+            "job_id": "gp-1",
+            "job_type": "/models/gp/batch/predictions",
+            "status": "SUCCESS",
+            "created_date": "2026-10-30T00:00:00Z",
+        }
+    )
+
+    def handler(path: str, **kwargs):
+        if path.startswith("v1/models"):
+            raise AssertionError(f"unexpected model request {path}")
+        response = MagicMock()
+        response.json.return_value = {
+            "position": 0,
+            "unit_id": "u0",
+            "value": {"inline": {"fitness": 1.0}},
+        }
+        return response
+
+    mock_session.get.side_effect = handler
+
+    future = Future.create(mock_session, job=job)
+
+    assert type(future) is PredictionFuture
+    assert future._output_name(None) == "predictions"
+    assert future.get_item(0) == {"fitness": 1.0}

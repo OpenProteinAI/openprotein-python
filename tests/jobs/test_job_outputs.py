@@ -13,11 +13,10 @@ from openprotein.errors import (
     JobFailedException,
     JobOutputsNotReady,
 )
-from openprotein.jobs import Future, Job, JobStatus
+from openprotein.jobs import Future, Job
 from openprotein.jobs import _api as jobs_wire
 from openprotein.jobs._storage import ContentStorage, verified_artifact
 from openprotein.jobs.jobs import JobsAPI, _JobOutput
-from openprotein.jobs.schemas import _UnitRecord
 
 
 @pytest.mark.parametrize(
@@ -265,6 +264,29 @@ def test_a_refused_unit_output_read_raises_not_ready(content, message):
     session.get.assert_called_once_with("v1/data/results/job/embeddings/0")
 
 
+@pytest.mark.parametrize(
+    ("content", "status", "error"),
+    [
+        (
+            b'{"detail": "d", "status": "FAILURE", "error": {"message": "boom"}}',
+            "FAILURE",
+            {"message": "boom"},
+        ),
+        (b'{"detail": "d", "status": "RUNNING", "error": null}', "RUNNING", None),
+        (b'{"detail": "unit 0 of job job is FAILURE"}', "FAILURE", None),
+        (b'{"detail": "d"}', None, None),
+        (b"conflict", None, None),
+    ],
+    ids=["failed", "running", "status-in-detail", "detail-only", "non-json"],
+)
+def test_a_refused_unit_output_read_names_the_units_status(content, status, error):
+    session = MagicMock()
+    session.get.side_effect = _read_error(409, content)
+    with pytest.raises(JobOutputsNotReady) as raised:
+        jobs_wire.job_output_get(session, "job", "embeddings", 0)
+    assert (raised.value.status, raised.value.error) == (status, error)
+
+
 @pytest.mark.parametrize("status", [404, 500])
 def test_a_unit_output_read_preserves_non_conflict_errors(status):
     session = MagicMock()
@@ -291,37 +313,6 @@ def test_a_position_read_of_a_failed_unit_raises_not_ready_without_refresh():
     with pytest.raises(JobOutputsNotReady, match="^unit 0 of job job is FAILURE$"):
         Future(session, job).get_item(0, output="embeddings")
     session.get.assert_called_once_with("v1/data/results/job/embeddings/0")
-
-
-def _unit_record(position, state="SUCCESS"):
-    return {
-        "position": position,
-        "unit_id": f"u{position}",
-        "state": state,
-        "retries": 0,
-        "waits_on": ["upstream"] if position else [],
-        "cached": position == 0,
-    }
-
-
-def test_iter_job_units_yields_unit_records_paginated_by_position():
-    session = MagicMock()
-    first, second = MagicMock(), MagicMock()
-    first.json.return_value = {
-        "units": [_unit_record(0), _unit_record(1)],
-        "next_position": 5,
-    }
-    second.json.return_value = {
-        "units": [_unit_record(5)],
-        "next_position": None,
-    }
-    session.get.side_effect = [first, second]
-    units = list(JobsAPI(session)._iter_job_units("job"))
-    assert [unit.position for unit in units] == [0, 1, 5]
-    assert all(isinstance(unit, _UnitRecord) for unit in units)
-    assert units[0].status is JobStatus.SUCCESS
-    assert not hasattr(units[0], "waits_on")
-    session.get.assert_any_call("v1/jobs/job/units", params={"after_position": 5})
 
 
 class _SlowContent:

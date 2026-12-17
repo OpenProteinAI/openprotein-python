@@ -5,7 +5,6 @@ import importlib
 import subprocess
 import sys
 from datetime import datetime
-from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -131,20 +130,15 @@ def test_units_are_handled_as_future_units():
 
 def test_domain_futures_stay_with_their_domain():
     from openprotein.data import prompts
+    from openprotein.search import MSASearchFuture, SearchJob
 
     assert not hasattr(prompts, "PromptFuture")
     assert not issubclass(prompts.Prompt, jobs.Future)
     assert not hasattr(jobs, "PromptFuture")
+    assert MSASearchFuture.__module__ == "openprotein.search.future"
+    assert issubclass(MSASearchFuture, jobs.Future)
+    assert MSASearchFuture.__annotations__["job"] is SearchJob
     assert not hasattr(jobs, "MSASearchFuture")
-
-
-def test_a_search_job_reloads_as_a_plain_future():
-    future = Future.create(session=MagicMock(), response=_payload("/search/mmseqs2"))
-
-    assert type(future.job) is Job
-    assert type(future) is jobs.Future
-    assert future.unit(0, output="msa").output == "msa"
-    assert find_spec("openprotein.search") is None
 
 
 FIT_FUTURES = ["GPFitFuture", "SVDFitFuture", "UMAPFitFuture", "CrossvalidateFuture"]

@@ -29,7 +29,10 @@ from .validate import CVResultFuture
 if TYPE_CHECKING:
     from openprotein.design import ModelCriterion
 
-__all__ = ["PredictorModel", "PredictorModelGroup"]
+__all__ = [
+    "PredictorModel",
+    "PredictorModelGroup",
+]
 
 
 class PredictorModel(Future):
