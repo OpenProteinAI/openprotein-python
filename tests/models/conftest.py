@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from openprotein.align import AlignAPI
-from openprotein.jobs import Future, Job, JobsAPI, JobStatus
+from openprotein.jobs import Future, Job, JobsAPI
 from openprotein.jobs import _api as jobs_api
 from openprotein.models.schemas import MethodDescriptor
 from openprotein.molecules import Complex
@@ -44,6 +44,7 @@ def task_outputs(mock_session, monkeypatch):
                 "job_type": f"/models/{provider}/{path}",
                 "status": "SUCCESS",
                 "created_date": "2026-10-21T08:00:00Z",
+                "unit_count": len(values[primary]),
             }
         )
 
@@ -64,26 +65,20 @@ def task_outputs(mock_session, monkeypatch):
         monkeypatch.setattr(JobsAPI, "_iter_job_outputs", entries)
         monkeypatch.setattr(JobsAPI, "_get_job_output", item)
         monkeypatch.setattr(
-            JobsAPI,
-            "_iter_job_units",
-            lambda self, job_id: iter(
-                SimpleNamespace(
-                    position=i, unit_id="shared", status=JobStatus.SUCCESS, error=None
-                )
-                for i in range(len(values[primary]))
-            ),
-        )
-        monkeypatch.setattr(
             jobs_api, "job_default_output", lambda session, job_id: primary
         )
         monkeypatch.setattr(
             jobs_api,
+            "job_output_get",
+            lambda session, job_id, output, position: {
+                "position": position,
+                "status": "SUCCESS",
+            },
+        )
+        monkeypatch.setattr(
+            jobs_api,
             "get_unit",
-            lambda session, job_id, position: SimpleNamespace(
-                status=JobStatus.SUCCESS,
-                unit_id="shared",
-                error=None,
-            ),
+            lambda session, job_id, position: SimpleNamespace(unit_id="shared"),
         )
         monkeypatch.setattr(Future, "_wait_job", lambda self, **kwargs: self.job)
         monkeypatch.setattr("openprotein.jobs.futures.time.sleep", lambda seconds: None)

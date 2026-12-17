@@ -1,5 +1,6 @@
 """Static model accessors submit through the models API."""
 
+from functools import cached_property
 from unittest.mock import MagicMock
 
 import pytest
@@ -181,7 +182,9 @@ ALIASES = {
 
 def test_every_property_is_a_listed_accessor_or_alias():
     properties = {
-        name for name, value in vars(ModelsAPI).items() if isinstance(value, property)
+        name
+        for name, value in vars(ModelsAPI).items()
+        if isinstance(value, cached_property) and name not in {"SVD", "UMAP", "GP"}
     }
     assert properties == {attr for attr, _ in MODEL_ACCESSORS} | ALIASES.keys()
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import builtins
+import inspect
 import warnings
 from collections.abc import Callable
 from typing import Any, ClassVar, Generic, TypeVar, cast, overload
@@ -133,6 +134,23 @@ class _Estimator(Generic[_F, _H]):
     """
 
     session: ClassVar[APISession]
+    __signature__: ClassVar[inspect.Signature]
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        # `__new__` takes `*args, **kwargs`, which would hide the hyperparameters.
+        if "__init__" in vars(cls):
+            init = inspect.signature(cls.__init__, eval_str=True)
+            id_param = inspect.Parameter(
+                "id",
+                inspect.Parameter.KEYWORD_ONLY,
+                default=None,
+                annotation=str | None,
+            )
+            params = [*list(init.parameters.values())[1:], id_param]
+            cls.__signature__ = init.replace(
+                parameters=params, return_annotation=inspect.Signature.empty
+            )
 
     @classmethod
     def _bind(cls, session: APISession) -> type[Self]:
@@ -168,7 +186,24 @@ class _Estimator(Generic[_F, _H]):
 
 
 class SVD(_Estimator[SVDFitFuture, SVDModel]):
-    """An SVD to fit on a system model's embeddings."""
+    """An SVD to fit on a system model's embeddings.
+
+    Parameters
+    ----------
+    n_components : int, optional
+        Number of components to keep.
+    seed : int, optional
+        Random seed.
+    id : str, optional
+        Load the fitted SVD with this id instead. Pass it alone.
+
+    Examples
+    --------
+    >>> svd = session.models.SVD(n_components=128)
+    >>> fitted = svd.fit(model="esm2_t33_650M_UR50D", sequences=seqs).wait()
+    >>> session.models.SVD(id=fitted.id)
+    >>> session.models.SVD.list()
+    """
 
     @overload
     def __new__(cls, *, id: str) -> SVDModel: ...
@@ -240,7 +275,26 @@ class SVD(_Estimator[SVDFitFuture, SVDModel]):
 
 
 class UMAP(_Estimator[UMAPFitFuture, UMAPModel]):
-    """A UMAP to fit on pooled embeddings or an SVD's projections."""
+    """A UMAP to fit on pooled embeddings or an SVD's projections.
+
+    Parameters
+    ----------
+    n_components : int, optional
+        Number of dimensions to map into.
+    n_neighbors : int, optional
+        Size of the local neighbourhood.
+    min_dist : float, optional
+        Minimum distance between mapped points.
+    id : str, optional
+        Load the fitted UMAP with this id instead. Pass it alone.
+
+    Examples
+    --------
+    >>> umap = session.models.UMAP(n_components=2)
+    >>> fitted = umap.fit(model="esm2_t33_650M_UR50D", sequences=seqs).wait()
+    >>> session.models.UMAP(id=fitted.id)
+    >>> session.models.UMAP.list()
+    """
 
     @overload
     def __new__(cls, *, id: str) -> UMAPModel: ...
@@ -348,7 +402,39 @@ def _training(
 
 
 class GP(_Estimator[GPFitFuture, GPModel]):
-    """A Gaussian process to train on one assay property."""
+    """A Gaussian process to train on one assay property.
+
+    Construct with hyperparameters, then ``fit`` to submit training. The
+    returned future's ``wait`` gives the trained ``GPModel``.
+
+    Parameters
+    ----------
+    kernel : str, default "rbf"
+        Kernel type: ``rbf``, ``linear``, ``matern12``, ``matern32``,
+        ``matern52``, ``periodic`` or ``rational_quadratic``.
+    period : float, optional
+        Period of the ``periodic`` kernel.
+    alpha : float, optional
+        Alpha of the ``rational_quadratic`` kernel.
+    name : str, optional
+        Name of the trained GP.
+    description : str, optional
+        Description of the trained GP.
+    id : str, optional
+        Load the trained GP with this id instead. Pass it alone.
+
+    Examples
+    --------
+    Train on a model's embeddings of an assay:
+
+    >>> gp = session.models.GP(name="my gp")
+    >>> trained = gp.fit(model="esm2_t33_650M_UR50D", assay=assay).wait()
+
+    Load a trained GP, or list yours:
+
+    >>> session.models.GP(id=trained.id)
+    >>> session.models.GP.list()
+    """
 
     @overload
     def __new__(cls, *, id: str) -> GPModel: ...

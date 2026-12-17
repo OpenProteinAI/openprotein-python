@@ -6375,6 +6375,88 @@
        "sequence"
       ],
       "type": "object"
+     },
+     "Template": {
+      "additionalProperties": false,
+      "properties": {
+       "chain_id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Chain(s) of the complex the template applies to. Required when the complex has more than one protein chain. Templated chains need at least 6 residues."
+       },
+       "index": {
+        "anyOf": [
+         {
+          "items": {
+           "type": "integer"
+          },
+          "type": "array"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Complexes the template applies to; all if unset."
+       },
+       "index_intervals": {
+        "anyOf": [
+         {
+          "items": {
+           "items": {
+            "type": "integer"
+           },
+           "type": "array"
+          },
+          "type": "array"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Half-open [start, end) ranges of complexes."
+       },
+       "query_id": {
+        "format": "uuid",
+        "type": "string"
+       },
+       "template_id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Chain(s) of the template structure to use."
+       }
+      },
+      "required": [
+       "query_id"
+      ],
+      "type": "object"
      }
     },
     "additionalProperties": false,
@@ -6425,6 +6507,21 @@
       ],
       "default": null,
       "description": "Random seed; null for a random seed."
+     },
+     "templates": {
+      "anyOf": [
+       {
+        "description": "Optional structural templates for prediction.",
+        "items": {
+         "$ref": "#/$defs/Template"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null
      }
     },
     "required": [
@@ -6672,6 +6769,88 @@
        "sequence"
       ],
       "type": "object"
+     },
+     "Template": {
+      "additionalProperties": false,
+      "properties": {
+       "chain_id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Chain(s) of the complex the template applies to. Required when the complex has more than one protein chain. Templated chains need at least 6 residues."
+       },
+       "index": {
+        "anyOf": [
+         {
+          "items": {
+           "type": "integer"
+          },
+          "type": "array"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Complexes the template applies to; all if unset."
+       },
+       "index_intervals": {
+        "anyOf": [
+         {
+          "items": {
+           "items": {
+            "type": "integer"
+           },
+           "type": "array"
+          },
+          "type": "array"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Half-open [start, end) ranges of complexes."
+       },
+       "query_id": {
+        "format": "uuid",
+        "type": "string"
+       },
+       "template_id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Chain(s) of the template structure to use."
+       }
+      },
+      "required": [
+       "query_id"
+      ],
+      "type": "object"
      }
     },
     "additionalProperties": false,
@@ -6722,6 +6901,21 @@
       ],
       "default": null,
       "description": "Random seed; null for a random seed."
+     },
+     "templates": {
+      "anyOf": [
+       {
+        "description": "Optional structural templates for prediction.",
+        "items": {
+         "$ref": "#/$defs/Template"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null
      }
     },
     "required": [

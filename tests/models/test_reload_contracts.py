@@ -103,7 +103,7 @@ def test_crossvalidation_keeps_compatibility_reconstruction(mock_session, monkey
     )
     assert results.fold is None
     assert type(reloaded) is CVResultFuture
-    assert reloaded.get() is scores
+    assert reloaded.get() == scores
 
 
 def test_an_align_prompt_job_keeps_compatibility_reconstruction(

@@ -52,15 +52,11 @@ ALIGN_JOB: dict[str, Any] = {
     "created_date": "2026-09-05T08:00:00Z",
 }
 
-UNITS = [{"position": 0, "unit_id": "u0", "state": "SUCCESS"}]
-
 
 def _serve(session: MagicMock, args: dict | None = None) -> None:
     def handler(path: str, **kwargs: Any) -> MagicMock:
         response = MagicMock()
-        if path.endswith("/units"):
-            response.json.return_value = {"units": UNITS, "next_position": None}
-        elif path == f"v1/models/{MODEL_ID}":
+        if path == f"v1/models/{MODEL_ID}":
             response.json.return_value = METADATA
         elif path.endswith("/args"):
             response.json.return_value = args or {}
@@ -77,6 +73,7 @@ def _prompt(session: MagicMock, job_type: str = "/prompt/sample_msa") -> Prompt:
         job_type=job_type,
         status=JobStatus.SUCCESS,
         created_date=datetime.now(),
+        unit_count=1,
     )
     session.jobs = MagicMock(spec=JobsAPI)
     session.jobs.get_job.return_value = job
@@ -97,6 +94,7 @@ def _prompt_with_own_id(session: MagicMock, job_id: str | None) -> Prompt:
         job_type="/prompt/sample_msa",
         status=JobStatus.SUCCESS,
         created_date=datetime.now(),
+        unit_count=1,
     )
     session.jobs = MagicMock(spec=JobsAPI)
     session.jobs.get_job.return_value = job
@@ -121,7 +119,7 @@ def test_job_reads_address_the_job_id_not_the_resource_id(
     _serve(mock_session, args={"replicates": 1})
 
     assert prompt.args == {"replicates": 1}
-    assert [unit.position for unit in prompt.units] == [0]
+    assert [(unit.job_id, unit.position) for unit in prompt.units] == [("job-3", 0)]
     paths = [call.args[0] for call in mock_session.get.call_args_list]
     assert paths and all("prompt-9" not in path for path in paths)
     assert any("job-3" in path for path in paths)
@@ -201,9 +199,9 @@ def test_a_legacy_future_without_its_own_repr_prints_the_compact_form(
 def test_a_legacy_future_reads_units_and_outputs_when_its_job_type_serves_them(
     mock_session: MagicMock,
 ) -> None:
-    """`units` and `outputs` read a stored job's records and method outputs."""
+    """`units` come from the job's unit count and `outputs` from its method."""
     _serve(mock_session)
-    future = _legacy(mock_session, MODELS_JOB)
+    future = _legacy(mock_session, MODELS_JOB | {"unit_count": 1})
 
     assert [unit.position for unit in future.units] == [0]
     assert future.outputs == ["embeddings", "annotations"]
@@ -217,7 +215,7 @@ def test_a_legacy_future_without_stored_outputs_raises_on_every_output_read(
     reads = [
         lambda: future.units,
         lambda: future.outputs,
-        lambda: future.unit(0, output="embeddings"),
+        lambda: future.unit(0),
         lambda: future.get_item(0, output="embeddings"),
         lambda: future.stream(output="embeddings"),
     ]

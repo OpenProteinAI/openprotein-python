@@ -32,13 +32,13 @@ def warn_deprecated(
     since : str
         Version the interface was deprecated in.
     removed_in : str
-        Version the interface is removed in.
+        Earliest version the interface may be removed in.
     stacklevel : int, default=3
         Stack level passed to `warnings.warn`.
     """
     warnings.warn(
-        f"`{name}` is deprecated since {since} and will be removed in {removed_in}. "
-        f"Use {use}.",
+        f"`{name}` is deprecated since {since} and may be removed as early as "
+        f"{removed_in}. Use {use}.",
         FutureWarning,
         stacklevel=stacklevel,
     )
@@ -64,7 +64,7 @@ def alias_package(
     since : str
         Version the old name was deprecated in.
     removed_in : str
-        Version the old name is removed in.
+        Earliest version the old name may be removed in.
 
     Returns
     -------
@@ -126,7 +126,7 @@ def renamed_keyword(
     since : str
         Version the old name was deprecated in.
     removed_in : str
-        Version the old name is removed in.
+        Earliest version the old name may be removed in.
 
     Returns
     -------

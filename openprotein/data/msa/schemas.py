@@ -1,15 +1,59 @@
 from datetime import datetime
+from enum import Enum
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from openprotein.jobs.schemas import JobStatus
 
-__all__ = ["MSADownloadFormat", "MSAFormat", "MSAMetadata"]
+__all__ = ["MSADownloadFormat", "MSAFormat", "MSAMetadata", "MsaMode", "PairMode"]
 
 
 MSAFormat = Literal["a2m", "a3m", "csv", "fasta", "sto"]
 MSADownloadFormat = Literal["a2m", "a3m", "csv", "fasta", "sto", "parquet"]
+
+
+class MsaMode(str, Enum):
+    """
+    Databases used to build the MSA (colabfold ``--msa-mode``).
+
+    Attributes
+    ----------
+    MMSEQS2_UNIREF_ENV : str
+        Search UniRef and the environmental database.
+    MMSEQS2_UNIREF_ENV_ENVPAIR : str
+        Search UniRef and the environmental database, pairing hits across chains.
+    MMSEQS2_UNIREF : str
+        Search UniRef only.
+    SINGLE_SEQUENCE : str
+        Skip the search; the MSA is the query sequence alone.
+    """
+
+    MMSEQS2_UNIREF_ENV = "mmseqs2_uniref_env"
+    MMSEQS2_UNIREF_ENV_ENVPAIR = "mmseqs2_uniref_env_envpair"
+    MMSEQS2_UNIREF = "mmseqs2_uniref"
+    SINGLE_SEQUENCE = "single_sequence"
+
+
+class PairMode(str, Enum):
+    """
+    Cross-chain pairing strategy for a complex (multi-chain) MSA search.
+
+    Has no effect on a single-chain query.
+
+    Attributes
+    ----------
+    UNPAIRED : str
+        Search each chain independently.
+    PAIRED : str
+        Keep only cross-chain paired hits.
+    UNPAIRED_PAIRED : str
+        Return both paired and unpaired hits.
+    """
+
+    UNPAIRED = "unpaired"
+    PAIRED = "paired"
+    UNPAIRED_PAIRED = "unpaired_paired"
 
 
 class MSAMetadata(BaseModel):

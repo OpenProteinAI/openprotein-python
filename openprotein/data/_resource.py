@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar, cast
 
@@ -42,6 +43,11 @@ class _Resource(Generic[M]):
 
     session: APISession
     metadata: M
+
+    # Callers load a row by id; the session and metadata are passed internally.
+    __signature__: ClassVar[inspect.Signature] = inspect.Signature(
+        [inspect.Parameter("id", inspect.Parameter.KEYWORD_ONLY, annotation=str)]
+    )
 
     def __init__(
         self,

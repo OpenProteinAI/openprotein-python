@@ -138,7 +138,7 @@ def test_structure_auxiliary_outputs_keep_their_values(task_outputs):
     )
 
     assert future.get_item(0, output="confidence") is confidence
-    assert future.unit(0, output="confidence").get() is confidence
+    assert future.unit(0).get("confidence") is confidence
     assert list(future.stream("score")) == [score]
 
 
@@ -296,7 +296,7 @@ def test_prediction_reads_csv_outputs_as_one_table_per_position(
     for table in (
         future.get_item(0, output=output),
         future.get(output=output)[0],
-        future.unit(0, output=output).get(),
+        future.unit(0).get(output),
         next(future.stream(output)),
     ):
         pd.testing.assert_frame_equal(table, expected)

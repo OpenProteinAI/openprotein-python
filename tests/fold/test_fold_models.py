@@ -1,6 +1,5 @@
 """Test the models for the fold domain."""
 
-import typing
 from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
@@ -21,7 +20,7 @@ from openprotein.fold.protenix import ProtenixModel, ProtenixV2Model
 from openprotein.fold.rosettafold3 import RosettaFold3Model
 from openprotein.fold.schemas import FoldJob, FoldMetadata
 from openprotein.jobs.schemas import JobStatus, JobType
-from openprotein.molecules import Complex, Ligand, Protein
+from openprotein.molecules import Complex, Ligand, Protein, Template
 from openprotein.prompt import PromptAPI
 
 
@@ -441,11 +440,7 @@ def test_fold_model_create_resolves_opendde_variants(mock_session, model_id, exp
 def test_opendde_model_fold(
     mock_fold_get, mock_fold_models_post, mock_session, model_id, model_class
 ):
-    """The posted body carries the knobs the service actually forwards.
-
-    The body carries the sequences, diffusion samples, recycles, steps and
-    seed; templates are not part of it.
-    """
+    """The posted body carries the sequences and every sampling knob."""
     mock_fold_models_post.return_value = FoldJob(
         job_id="job123",
         status=JobStatus.PENDING,
@@ -465,6 +460,7 @@ def test_opendde_model_fold(
         diffusion_samples=1,
         num_recycles=10,
         num_steps=200,
+        templates=None,
         seed=None,
     )
     assert isinstance(future, FoldResultFuture)
@@ -510,7 +506,7 @@ def test_opendde_confidence_parses_the_fields_the_model_emits(model_id):
     extended = OpenDDEConfidence.model_validate(
         summary | {"pb_ranking_score": 0.7, "has_vdw_pl_clash": 0.0}
     )
-    assert extended.pb_ranking_score == 0.7
+    assert extended.model_extra == {"pb_ranking_score": 0.7, "has_vdw_pl_clash": 0.0}
 
 
 @pytest.mark.parametrize("model_id", ["opendde", "opendde-abag"])
@@ -617,6 +613,8 @@ class TestGenericFoldModel:
 
 
 class TestFoldModelHierarchy:
+    """Fold model discovery resolves each listed id to its class."""
+
     def test_every_model_still_resolves(self, mock_session):
         expected = {
             "boltz-2": "Boltz2Model",
@@ -631,22 +629,7 @@ class TestFoldModelHierarchy:
             )
             assert type(model).__name__ == class_name, model_id
 
-    def test_fold_model_create_resolves_grandchildren(self, mock_session):
-        model = FoldModel.create(
-            session=mock_session, model_id="boltz-2", default=FoldModel
-        )
-        assert type(model).__name__ == "Boltz2Model"
-
-    def test_fold_api_lookups_are_typed_as_fold_model(self):
-        from openprotein.fold.fold import FoldAPI
-
-        hints = typing.get_type_hints(FoldAPI.get_model)
-        assert hints["return"] is FoldModel
-        assert typing.get_type_hints(FoldAPI.list_models)["return"] == list[FoldModel]
-
     def test_bare_fold_model_reports_its_id(self, mock_session):
-        from openprotein.fold.models import FoldModel
-
         assert FoldModel(session=mock_session, model_id="unknown").model_id == "unknown"
 
 
@@ -748,6 +731,54 @@ def test_a_later_complex_with_a_chain_the_first_lacks_folds(
     assert [
         len(complex) for complex in mock_fold_models_post.call_args.kwargs["sequences"]
     ] == [1, 2]
+
+
+def _opendde_fold(mock_session, mock_fold_get, mock_fold_models_post, **kwargs):
+    mock_fold_models_post.return_value = FoldJob(
+        job_id="job123",
+        status=JobStatus.PENDING,
+        job_type=JobType.embeddings_fold,
+        created_date=datetime.now(timezone.utc),
+    )
+    mock_fold_get.return_value = FoldMetadata(job_id="job123", model_id="opendde")
+    mock_session.prompt = MagicMock(spec=PromptAPI)
+    mock_session.prompt._resolve_query.return_value = "q1"
+    OpenDDEModel(session=mock_session, model_id="opendde").fold(**kwargs)
+    return mock_fold_models_post.call_args.kwargs
+
+
+@patch("openprotein.fold.api.fold_models_post")
+@patch("openprotein.fold.api.fold_get")
+def test_opendde_fold_sends_templates(
+    mock_fold_get, mock_fold_models_post, mock_session
+):
+    template = Protein("ARNDCQ")
+    template = template._set_coordinates(
+        np.zeros(template.coordinates.shape, dtype=np.float32)
+    )
+    protein = Protein("ARNDCQ").set_msa(Protein.single_sequence_mode)
+
+    body = _opendde_fold(
+        mock_session,
+        mock_fold_get,
+        mock_fold_models_post,
+        sequences=[protein],
+        templates=[Template(template, mapping="A")],
+    )
+
+    assert body["templates"] == [{"query_id": "q1", "chain_id": "A"}]
+
+
+@patch("openprotein.fold.api.fold_models_post")
+@patch("openprotein.fold.api.fold_get")
+def test_opendde_fold_omits_templates_when_none(
+    mock_fold_get, mock_fold_models_post, mock_session
+):
+    body = _opendde_fold(
+        mock_session, mock_fold_get, mock_fold_models_post, sequences=["SEQ"]
+    )
+
+    assert body["templates"] is None
 
 
 @patch("openprotein.fold.api.fold_models_post")

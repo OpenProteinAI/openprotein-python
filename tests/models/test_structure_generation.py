@@ -51,8 +51,8 @@ def test_deprecated_future_aliases_warn_on_construction(future_class, method):
     with pytest.warns(FutureWarning) as record:
         future_class(session=MagicMock(), job=_make_job(), N=1, result_format="pdb")
     expected = (
-        f"`openprotein.models.{name}` is deprecated since 0.18.0 and will be "
-        f"removed in 0.19.0. Use `session.models.{method}.generate(...)` "
+        f"`openprotein.models.{name}` is deprecated since 0.18.0 and may be "
+        f"removed as early as 0.19.0. Use `session.models.{method}.generate(...)` "
         "(returns `openprotein.jobs.StructureDesignFuture`)."
     )
     assert [str(w.message) for w in record] == [expected]

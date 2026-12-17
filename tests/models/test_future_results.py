@@ -39,16 +39,12 @@ METADATA: dict[str, Any] = {
 
 JOB: dict[str, Any] = {
     "job_id": "e0b1c3d4-0000-4000-8000-000000000001",
+    "unit_count": 2,
     "job_type": f"/models/{MODEL_ID}/batch/embeddings",
     "status": "SUCCESS",
     "created_date": "2026-09-05T08:00:00Z",
     "args": {"sequences": ["MKTAYIAK", "MEEP"]},
 }
-
-UNITS: list[dict[str, Any]] = [
-    {"position": 0, "unit_id": "f0", "state": "SUCCESS"},
-    {"position": 1, "unit_id": "f1", "state": "SUCCESS"},
-]
 
 
 def _vector_bytes(values: list[float]) -> bytes:
@@ -57,12 +53,10 @@ def _vector_bytes(values: list[float]) -> bytes:
     return buf.getvalue()
 
 
-def _get_side_effect(units: list[dict], metadata: dict):
+def _get_side_effect(metadata: dict):
     def handler(path: str, **kwargs):
         response = MagicMock()
-        if path.endswith("/units"):
-            response.json.return_value = {"units": units, "next_position": None}
-        elif path == f"v1/models/{MODEL_ID}":
+        if path == f"v1/models/{MODEL_ID}":
             response.json.return_value = metadata
         else:
             raise AssertionError(f"unexpected GET {path}")
@@ -73,7 +67,7 @@ def _get_side_effect(units: list[dict], metadata: dict):
 
 @pytest.fixture
 def future(mock_session) -> Future:
-    mock_session.get.side_effect = _get_side_effect(UNITS, METADATA)
+    mock_session.get.side_effect = _get_side_effect(METADATA)
     return Future(mock_session, Job.model_validate(JOB))
 
 
@@ -124,12 +118,9 @@ class TestUnits:
         first = future.units
         second = future.units
 
-        assert first == second
+        assert first is second
         assert [u.position for u in first] == [0, 1]
-        units_calls = [
-            c for c in mock_session.get.call_args_list if c.args[0].endswith("/units")
-        ]
-        assert len(units_calls) == 1
+        mock_session.get.assert_not_called()
 
 
 class TestDescriptor:

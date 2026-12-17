@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.22.0 (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **data:** len(session.data) is removed. use len(session.data.Assay.list()).
+
+### Features
+
+* **data:** remove len(session.data)
+* **fold:** templates for opendde
+* **fold:** templates for opendde
+* **jobs:** build a job's units from its unit count and read them through results
+
+
+### Bug Fixes
+
+* **deprecation:** name the earliest version a deprecated interface may be removed in
+* **models:** refresh an svd's metadata when it is renamed or described
+
 ## 0.21.0 (2026-12-10)
 
 

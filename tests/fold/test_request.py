@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from openprotein.fold import _request as request
+from openprotein.fold import request
 from openprotein.fold.common import serialize_input
 from openprotein.fold.future import FoldResultFuture
 from openprotein.fold.schemas import FoldJob, FoldMetadata
@@ -157,3 +157,21 @@ def test_a_serialized_complex_reads_back_as_the_same_molecules():
     assert complex.get_ligand("L").smiles == "CCO"
     assert complex.get_dna("D").sequence == "ACGT"
     assert complex.get_rna("R").sequence == "ACGU"
+
+
+def test_the_fold_request_contract_is_public():
+    assert set(request.__all__) == {
+        "ChainId",
+        "DNA",
+        "Entity",
+        "Ligand",
+        "MsaChain",
+        "MsaProteinChain",
+        "MsaProteinLigandChain",
+        "NoMsaChain",
+        "Protein",
+        "ProteinChain",
+        "ProteinWithMSA",
+        "RNA",
+        "complex_chain_ids",
+    }

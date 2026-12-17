@@ -7,6 +7,7 @@ isort:skip_file
 """
 
 import os
+from functools import cached_property
 from pathlib import Path
 
 from openprotein._version import __version__
@@ -18,6 +19,7 @@ from openprotein.prompt import PromptAPI
 from openprotein.embeddings import EmbeddingsAPI
 from openprotein.fold import FoldAPI
 from openprotein.models import ModelsAPI
+from openprotein.search import SearchAPI
 from openprotein.svd import SVDAPI
 from openprotein.umap import UMAPAPI
 from openprotein.clustering import ClusteringAPI
@@ -43,6 +45,7 @@ __all__ = [
     "OpenProtein",
     "PredictorAPI",
     "PromptAPI",
+    "SearchAPI",
     "__version__",
     "connect",
 ]
@@ -53,19 +56,6 @@ class OpenProtein(APISession):
     The base class for accessing OpenProtein API functionality.
     """
 
-    _data = None
-    _jobs = None
-    _align = None
-    _prompt = None
-    _embeddings = None
-    _svd = None
-    _umap = None
-    _clustering = None
-    _fold = None
-    _predictor = None
-    _design = None
-    _models = None
-
     def wait(self, future: Future, *args, **kwargs):
         return future.wait(*args, **kwargs)
 
@@ -74,119 +64,93 @@ class OpenProtein(APISession):
     def load_job(self, job_id):
         return self.jobs.get(job_id=job_id)
 
-    @property
+    @cached_property
     def data(self) -> DataAPI:
-        """
-        The data submodule gives access to functionality for uploading and accessing user data.
-        """
-        if self._data is None:
-            self._data = DataAPI(self)
-        return self._data
+        """Your stored data: assays, MSAs and prompts."""
+        return DataAPI(self)
 
-    @property
+    @cached_property
     def jobs(self) -> JobsAPI:
         """
         The jobs submodule gives access to functionality for listing jobs and checking their status.
         """
-        if self._jobs is None:
-            self._jobs = JobsAPI(self)
-        return self._jobs
+        return JobsAPI(self)
 
-    @property
+    @cached_property
     def align(self) -> AlignAPI:
         """
         The Align submodule gives access to the sequence alignment capabilities by building MSAs and prompts that can be used with PoET.
         """
-        if self._align is None:
-            self._align = AlignAPI(self)
-        return self._align
+        return AlignAPI(self)
 
-    @property
+    @cached_property
     def prompt(self) -> PromptAPI:
         """
         The prompt submodule gives access to creating and retrieving prompts and queries used to condition PoET models.
         """
-        if self._prompt is None:
-            self._prompt = PromptAPI(self)
-        return self._prompt
+        return PromptAPI(self)
 
-    @property
+    @cached_property
     def embedding(self) -> EmbeddingsAPI:
         """
         The embedding submodule gives access to protein embedding models and their inference endpoints.
         """
-        if self._embeddings is None:
-            self._embeddings = EmbeddingsAPI(self)
-        return self._embeddings
+        return EmbeddingsAPI(self)
 
-    embeddings = embedding
+    @cached_property
+    def embeddings(self) -> EmbeddingsAPI:
+        """Alias of ``embedding``."""
+        return self.embedding
 
-    @property
+    @cached_property
     def svd(self) -> SVDAPI:
         """Fit and apply SVD projections through the SVD API."""
-        if self._svd is None:
-            self._svd = SVDAPI(
-                session=self,
-            )
-        return self._svd
+        return SVDAPI(self)
 
-    @property
+    @cached_property
     def umap(self) -> UMAPAPI:
         """Fit and apply UMAP projections through the UMAP API."""
-        if self._umap is None:
-            self._umap = UMAPAPI(
-                session=self,
-            )
-        return self._umap
+        return UMAPAPI(self)
 
-    @property
+    @cached_property
     def clustering(self) -> ClusteringAPI:
         """The clustering API for fitting hierarchical clustering jobs."""
-        if self._clustering is None:
-            self._clustering = ClusteringAPI(
-                session=self,
-            )
-        return self._clustering
+        return ClusteringAPI(self)
 
-    @property
+    @cached_property
     def predictor(self) -> PredictorAPI:
         """
         The predictor submodule gives access to training and predicting with predictors built on top of embeddings.
         """
-        if self._predictor is None:
-            self._predictor = PredictorAPI(
-                session=self,
-            )
-        return self._predictor
+        return PredictorAPI(self)
 
-    @property
+    @cached_property
     def design(self) -> DesignAPI:
         """
         The designer submodule gives access to functionality for designing new sequences using models from predictor train.
         """
-        if self._design is None:
-            self._design = DesignAPI(
-                session=self,
-            )
-        return self._design
+        return DesignAPI(self)
 
-    @property
+    @cached_property
     def fold(self) -> FoldAPI:
         """
         The fold submodule gives access to functionality for folding sequences and returning PDBs.
         """
-        if self._fold is None:
-            self._fold = FoldAPI(self)
-        return self._fold
+        return FoldAPI(self)
 
-    @property
+    @cached_property
     def models(self) -> "ModelsAPI":
         """
         The models submodule provides a unified entry point to all protein models.
         """
-        if self._models is None:
-            self._models = ModelsAPI(self)
-        return self._models
+        return ModelsAPI(self)
+
+    @cached_property
+    def search(self) -> "SearchAPI":
+        """
+        The search submodule provides a unified entry point to platform search tools.
+        """
+        return SearchAPI(self)
 
 
 def connect(

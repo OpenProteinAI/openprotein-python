@@ -118,20 +118,6 @@ def test_undeclared_subclasses_do_not_claim_the_parent_schema(mock_session):
     assert type(future) is EmbeddingsResultFuture
 
 
-def test_search_records_load_as_plain_futures(mock_session):
-    job = Job.create(
-        {
-            "job_id": "e0b1c3d4-0000-4000-8000-00000000000a",
-            "job_type": "/search/mmseqs2",
-            "status": "PENDING",
-            "created_date": "2026-10-21T08:00:00Z",
-        }
-    )
-    assert type(job) is Job
-    assert type(Future.create(mock_session, job=job)) is Future
-    mock_session.get.assert_not_called()
-
-
 def test_job_type_alone_identifies_the_model_and_method(mock_session):
     job = task_job("batch/embeddings")
     assert type(job) is Job

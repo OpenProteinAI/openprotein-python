@@ -13,6 +13,7 @@ import pytest
 import requests
 
 from openprotein.base import APISession
+from openprotein.data.prompts import _api as prompts_api
 from openprotein.errors import APIError
 from openprotein.jobs import Future, Job, JobStatus, _dispatch
 from openprotein.jobs import futures as results
@@ -26,6 +27,7 @@ from openprotein.models import (
 from openprotein.models import _api as models_api
 
 MODEL_ID = "esm2_t33_650M_UR50D"
+MSA_ID = "e0b1c3d4-0000-4000-8000-000000000001"
 
 METADATA: dict[str, Any] = {
     "model_id": MODEL_ID,
@@ -541,6 +543,20 @@ class TestMethod:
                 models_api.run_method(
                     session, MODEL_ID, "batch/embeddings", {"sequences": ["MKTAYIAK"]}
                 )
+        finally:
+            session.close()
+
+        assert len(received) == 1
+
+    def test_prompt_sampling_post_is_sent_once_when_the_connection_drops(
+        self, fail_first_backend
+    ):
+        backend, received = fail_first_backend(JOB | {"job_type": "/prompt/sample_msa"})
+        with patch.object(APISession, "_init_auth"):
+            session = APISession("user", "password", backend=backend, timeout=2)
+        try:
+            with pytest.raises(requests.exceptions.ConnectionError):
+                prompts_api.prompts_sample_post(session, msa_id=MSA_ID)
         finally:
             session.close()
 

@@ -35,7 +35,7 @@ class EmbeddingsAPI:
     """
     Embeddings API providing the interface for creating embeddings using protein language models.
 
-    You can access all our models either via :meth:`get_model` or directly through the session's embedding attribute using the model's ID and the desired method. For example, to use the attention method on the protein sequence model, you would use ``session.embedding.prot_seq.attn()``.
+    You can access all our models either via :meth:`get_model` or directly through the session's embedding attribute using the model's ID and the desired method. For example, to use the attention method on the protein sequence model, you would use ``session.embedding.prot_seq.attn(sequences)``.
 
     Examples
     --------
@@ -46,7 +46,7 @@ class EmbeddingsAPI:
         # To call the attention method on the protein sequence model:
         import openprotein
         session = openprotein.connect(username="user", password="password")
-        session.embedding.prot_seq.attn()
+        session.embedding.prot_seq.attn(["MKTAYIAKQR"])
 
     Using the `get_model` method:
 
@@ -109,7 +109,8 @@ class EmbeddingsAPI:
 
         Names without a typed handle resolve against :meth:`list_models`.
         """
-        if name.startswith("_") or "session" not in self.__dict__:
+        # IPython's `?` probes `getdoc`, which names no model.
+        if name.startswith("_") or name == "getdoc" or "session" not in self.__dict__:
             raise AttributeError(name)
         canonical = _LEGACY_ALIASES.get(name, name)
         if canonical not in self.__dict__:

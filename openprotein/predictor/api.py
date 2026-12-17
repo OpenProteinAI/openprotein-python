@@ -1,5 +1,6 @@
 """Predictor REST API for making HTTP calls to our predictor backend."""
 
+import csv
 import io
 
 import numpy as np
@@ -226,7 +227,7 @@ def predictor_fit_gp_post(
 def predictor_ensemble(
     session: APISession, predictor_ids: list[str]
 ) -> PredictorMetadata:
-    endpoint = _PATH_PREFIX + f"/ensemble"
+    endpoint = _PATH_PREFIX + "/ensemble"
 
     body = {
         "model_ids": predictor_ids,
@@ -282,7 +283,7 @@ def predictor_predict_post(
 def predictor_predict_multi_post(
     session: APISession, predictor_ids: list[str], sequences: list[bytes] | list[str]
 ):
-    endpoint = _PATH_PREFIX + f"/predict"
+    endpoint = _PATH_PREFIX + "/predict"
 
     sequences_unicode = [(s if isinstance(s, str) else s.decode()) for s in sequences]
     body = {
@@ -317,7 +318,7 @@ def predictor_predict_multi_single_site_post(
     predictor_ids: list[str],
     base_sequence: bytes | str,
 ):
-    endpoint = _PATH_PREFIX + f"/predict_single_site"
+    endpoint = _PATH_PREFIX + "/predict_single_site"
 
     base_sequence = (
         base_sequence.decode() if isinstance(base_sequence, bytes) else base_sequence
@@ -431,7 +432,26 @@ def decode_crossvalidate(data: bytes) -> tuple[np.ndarray, np.ndarray, np.ndarra
         The observed ``y`` and the cross-validated ``y_mu`` and ``y_var`` of each
         evaluated row.
     """
-    df = pd.read_csv(io.BytesIO(data))
-    scores = df.values
-    # row_num, seq, measurement_name, y, y_mu, y_var
-    return scores[:, 3], scores[:, 4], scores[:, 5]
+    # read positionally: row_index,sequence,measurement_name,y,y_mu,y_var,...
+    # an ensemble result carries an extra y_mu/y_var pair per child in the middle, so
+    # columns 4 and 5 are always the result asked for
+    rows = list(csv.reader(io.StringIO(data.decode())))
+    if not rows:
+        raise APIError("crossvalidation result is empty")
+    rows = rows[1:]
+    expected_columns = 6
+    for i, r in enumerate(rows):
+        if len(r) < expected_columns:
+            raise APIError(
+                f"unexpected crossvalidation result format on row {i}: "
+                f"expected at least {expected_columns} columns, got {len(r)}"
+            )
+
+    def _float(v: str) -> float:
+        return float(v) if v.strip() not in ("", "nan", "NaN", "NA", "null") else np.nan
+
+    return (
+        np.array([_float(r[3]) for r in rows], dtype=float),
+        np.array([_float(r[4]) for r in rows], dtype=float),
+        np.array([_float(r[5]) for r in rows], dtype=float),
+    )

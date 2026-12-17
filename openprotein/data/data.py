@@ -1,5 +1,6 @@
 import builtins
 from collections.abc import Sequence
+from functools import cached_property
 
 import pandas as pd
 
@@ -15,35 +16,45 @@ __all__ = ["DataAPI"]
 
 
 class DataAPI:
-    """Stored data: assays, MSAs and prompts, each through its class."""
+    """Stored data: assays, MSAs and prompts, each through its class.
 
-    _assay_class = None
-    _msa_class = None
-    _prompt_class = None
+    Each class uploads with ``create``, lists with ``list`` and loads with
+    ``id=``.
+
+    Attributes
+    ----------
+    Assay : type[Assay]
+        Sequences and their measurements, which predictors train on.
+    MSA : type[MSA]
+        Stored multiple sequence alignments.
+    Prompt : type[Prompt]
+        Stored prompts, one FASTA file per replicate.
+
+    Examples
+    --------
+    >>> assay = session.data.Assay.create(table, "stability")
+    >>> assay = session.data.Assay(id=assay.id)
+    >>> session.data.MSA.list()
+    >>> session.data.Prompt(id=prompt_id)
+    """
 
     def __init__(self, session: APISession):
         self.session = session
 
-    @property
+    @cached_property
     def Assay(self) -> type[assaydataset.Assay]:
         """Assays: ``Assay.create`` uploads, ``Assay.list`` lists, ``Assay(id=...)`` loads."""
-        if self._assay_class is None:
-            self._assay_class = assaydataset.Assay._bind(self.session)
-        return self._assay_class
+        return assaydataset.Assay._bind(self.session)
 
-    @property
+    @cached_property
     def MSA(self) -> type[stored_msa.MSA]:
         """Stored MSAs: ``MSA.create`` uploads, ``MSA.list`` lists, ``MSA(id=...)`` loads."""
-        if self._msa_class is None:
-            self._msa_class = stored_msa.MSA._bind(self.session)
-        return self._msa_class
+        return stored_msa.MSA._bind(self.session)
 
-    @property
+    @cached_property
     def Prompt(self) -> type[stored_prompts.Prompt]:
         """Stored prompts: ``Prompt.create`` uploads, ``Prompt.list`` lists, ``Prompt(id=...)`` loads."""
-        if self._prompt_class is None:
-            self._prompt_class = stored_prompts.Prompt._bind(self.session)
-        return self._prompt_class
+        return stored_prompts.Prompt._bind(self.session)
 
     def list(
         self, limit: int | None = None, offset: int | None = None
@@ -90,7 +101,8 @@ class DataAPI:
         Parameters
         ----------
         table : pd.DataFrame
-            DataFrame containing the assay data.
+            Non-empty DataFrame with a ``sequence`` column and measurement columns.
+            Column names are converted to lowercase on the supplied DataFrame.
         name : str
             Name of the assay dataset.
         description : str, optional
@@ -103,6 +115,12 @@ class DataAPI:
         -------
         AssayDataset
             Created assay dataset.
+
+        Examples
+        --------
+        >>> table = pd.DataFrame({"sequence": ["ACDE"], "activity": [1.2],
+        ...                       "notes": ["reference"]})
+        >>> assay = session.data.create(table, "example", metadata_columns=["notes"])
         """
         warn_deprecated(
             "session.data.create",
@@ -153,18 +171,3 @@ class DataAPI:
             removed_in="0.19.0",
         )
         return self.Assay(id=assay_id)
-
-    def __len__(self) -> int:
-        """
-        The number of the caller's assays.
-
-        .. deprecated:: 0.18.0
-            Use ``len(session.data.Assay.list())``.
-        """
-        warn_deprecated(
-            "len(session.data)",
-            "`len(session.data.Assay.list())`",
-            since="0.18.0",
-            removed_in="0.19.0",
-        )
-        return len(self.Assay.list())

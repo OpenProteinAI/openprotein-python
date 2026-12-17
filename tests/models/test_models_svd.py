@@ -238,10 +238,29 @@ def test_get_and_delete_take_a_bare_or_prefixed_id(session, row, svd_id):
     assert (svd.id, svd._svd_record.id) == ("svd/fit-1", "fit-1")
 
 
-def test_delete(session, row):
-    SVDModel._from_record(session, row).delete()
+def test_update_and_delete(session, row):
+    session.patch.return_value = response(card({**row, "name": "renamed"}))
+    svd = SVDModel._from_record(session, row)
+    svd.update(name="renamed")
+    session.patch.assert_called_once_with(
+        "v1/models/svd/fit-1", json={"name": "renamed"}
+    )
+    assert svd.name == "renamed"
+    svd.delete()
     session.delete.assert_called_once_with("v1/models/svd/fit-1")
     assert session.headers == {"Authorization": "Bearer caller"}
+
+
+def test_update_refreshes_metadata_read_before_it(session, row):
+    session.get.return_value = response(card(row))
+    session.patch.return_value = response(
+        card({**row, "name": "renamed"}) | {"name": "renamed"}
+    )
+    svd = SVDModel._from_record(session, row)
+    assert svd.metadata.name is None
+    svd.update(name="renamed")
+    assert (svd.name, svd.metadata.name) == ("renamed", "renamed")
+    assert session.get.call_count == 1
 
 
 @pytest.mark.parametrize("status", [404, 410])
@@ -384,7 +403,7 @@ def test_wait_returns_the_svd_of_a_fit_job_outside_the_models_api(session, row):
         session,
         {
             "v1/jobs/fit-1": NON_MODELS_FIT | {"status": "SUCCESS"},
-            "v1/models/svd/fit-1": card(row),
+            "v1/models/svd/fit-1": card(row | {"components_value": None}),
         },
     )
     future = SVDFitFuture(session, Job.create(NON_MODELS_FIT))

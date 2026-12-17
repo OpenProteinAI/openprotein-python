@@ -76,10 +76,16 @@ def test_job_metadata_defaults_to_none(base_job_dict: dict[str, Any]) -> None:
 
 @pytest.mark.parametrize(
     "field",
-    ["units_digest", "unit_count", "provider_id", "path", "version", "outputs"],
+    ["units_digest", "provider_id", "path", "version", "outputs"],
 )
 def test_job_does_not_declare_model_fields(field: str) -> None:
     assert field not in Job.model_fields
+
+
+def test_job_declares_its_unit_count(base_job_dict: dict[str, Any]) -> None:
+    assert "unit_count" in Job.model_fields
+    assert Job.model_validate(base_job_dict).unit_count is None
+    assert Job.model_validate(base_job_dict | {"unit_count": 3}).unit_count == 3
 
 
 def test_job_create_from_mock_response(base_job_dict: dict[str, Any]) -> None:
@@ -97,7 +103,7 @@ def test_job_create_from_mock_response(base_job_dict: dict[str, Any]) -> None:
     [
         ("/models", "Job"),
         ("/models/esm2_t33_650M_UR50D/batch/embeddings", "Job"),
-        ("/search/mmseqs2", "Job"),
+        ("/search/mmseqs2", "SearchJob"),
         ("/align/prompt", "PromptJob"),
         ("/prompt/sample_msa", "PromptJob"),
     ],
@@ -107,6 +113,7 @@ def test_a_job_loads_as_the_schema_its_type_names(
 ) -> None:
     import openprotein.models  # noqa: F401
     import openprotein.prompt  # noqa: F401
+    import openprotein.search  # noqa: F401
 
     job = Job.create(base_job_dict | {"job_type": job_type})
 

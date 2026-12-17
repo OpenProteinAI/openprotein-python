@@ -25,20 +25,24 @@ def test_msa_prompt_poet_embed(
         mutation_rate=0.05,
     )
 
-    msa = session.align.create_msa(seed=base_sequence)
-    prompt = msa.sample_prompt(num_sequences=20, random_seed=7)
-    poet_embeddings = session.embedding.poet.embed(
-        sequences, prompt=prompt, reduction=None
+    search = session.search.mmseqs2.expand_msa(query=base_sequence)
+    msa = session.data.MSA(id=search.id)
+    prompt = msa.sample_prompt(
+        replicates=1,
+        seed=7,
+        max_msa_sequences=20,
     )
+    poet_embeddings = session.models.poet.embed(sequences, prompt_id=prompt.id)
 
-    jobs = [msa, prompt, poet_embeddings]
-    assert len({future.id for future in jobs}) == 3
+    jobs = [prompt, poet_embeddings]
+    assert len({msa.id, *(future.id for future in jobs)}) == 3
 
-    assert msa.wait(timeout=TIMEOUT)
-    prompt_values = cast(list[list[str]], prompt.wait(timeout=TIMEOUT))
+    msa_value = search.wait(timeout=TIMEOUT).num_sequences
+    prompt_values = list(prompt.wait(timeout=TIMEOUT))
     poet_values = cast(list[Any], poet_embeddings.wait(timeout=TIMEOUT))
 
+    assert msa_value
     assert len(prompt_values) == 1 and prompt_values[0]
     assert len(poet_values) == len(sequences)
-    assert all(np.isfinite(embedding).all() for _, embedding in poet_values)
+    assert all(np.isfinite(value).all() for value in poet_values)
     assert all(future.status is JobStatus.SUCCESS for future in jobs)

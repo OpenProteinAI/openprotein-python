@@ -78,21 +78,13 @@ def _submit(models, model_id, reference):
 
 
 @pytest.mark.parametrize("model_id", IDS)
-@pytest.mark.parametrize(
-    ("job_type", "operation"),
-    [
-        ("/models", "submitted"),
-        ("/models", "get"),
-        ("/models", "explicit"),
-    ],
-)
+@pytest.mark.parametrize("operation", ["submitted", "get", "explicit"])
 def test_ensemble_results_preserve_positions_and_conformations(
     aligned_ensemble_session,
     ensemble_reference,
     monkeypatch,
     model_id,
     operation,
-    job_type,
 ):
     monkeypatch.setattr("openprotein.jobs.futures.time.sleep", lambda seconds: None)
     models_session = aligned_ensemble_session
@@ -100,12 +92,9 @@ def test_ensemble_results_preserve_positions_and_conformations(
     outputs = ["structures", "plddt", "confidence"] if is_flow else ["structures"]
     payload = {
         **SUBMITTED_JOB,
-        "job_type": (
-            f"/models/{model_id}/batch/structures"
-            if job_type == "/models"
-            else job_type
-        ),
+        "job_type": f"/models/{model_id}/batch/structures",
         "model_id": model_id,
+        "unit_count": len(SHIFTS),
         "args": {} if model_id == "gibbs" else {"random_seed": 7},
     }
     route = f"v1/models/{model_id}/batch/structures"
@@ -167,7 +156,7 @@ def test_ensemble_results_preserve_positions_and_conformations(
 
     if is_flow:
         assert future.get(output="confidence") == [0.8, 0.81]
-        assert future.unit(1, output="confidence").get() == 0.81
+        assert future.unit(1).get("confidence") == 0.81
         plddt = np.asarray(future.get_item(1, output="plddt"))
         assert plddt[:, 0].tolist() == [80.0 + shift for shift in SHIFTS[1]]
 

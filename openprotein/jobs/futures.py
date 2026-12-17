@@ -33,16 +33,15 @@ import tqdm
 from requests import Response
 from typing_extensions import Self
 
-from openprotein import config
+from openprotein import _deprecation, config
 from openprotein.base import APISession
 from openprotein.errors import (
     APIError,
-    HTTPError,
     JobFailedException,
     JobOutputsNotReady,
     TimeoutException,
 )
-from openprotein.jobs.schemas import Job, JobStatus, _UnitRecord
+from openprotein.jobs.schemas import Job, JobStatus, _unit_status
 from openprotein.molecules import Complex, Structure
 
 from . import _api, api
@@ -331,8 +330,8 @@ class Future(ABC, Generic[V]):
     def _require_outputs(self) -> None:
         """Raise unless this job's outputs are stored and read by position.
 
-        A job submitted through the models API has them, as does a job whose
-        type names a models job, a supported models task or a prompt sampling.
+        A job has them when its job type names a models job, a search, a
+        supported models task or a prompt sampling.
         """
         from . import _dispatch
 
@@ -369,23 +368,23 @@ class Future(ABC, Generic[V]):
 
     @property
     def units(self) -> "list[FutureUnit]":
-        """One handle per submitted unit, in position order.
+        """One handle per submitted unit, in position order, without a request.
 
-        Each handle holds the record the listing returned as its snapshot and
-        selects the default output. The list is loaded on first access and read
-        again after the job is polled.
+        A fit of a legacy SVD or UMAP settles its unit count when it succeeds,
+        so its handles are provisional until then.
+
+        Raises
+        ------
+        APIError
+            If the job stores no outputs by position or does not report its
+            unit count.
         """
         self._require_outputs()
-        if self._units is None:
-            records = sorted(
-                _jobs_api_for(self.session)._iter_job_units(self.job_id),
-                key=lambda record: record.position,
-            )
-            self._units = []
-            for record in records:
-                unit = FutureUnit(self, record.position)
-                unit._record = record
-                self._units.append(unit)
+        count = self.job.unit_count
+        if count is None:
+            raise APIError(f"job {self.id} does not report how many units it has")
+        if self._units is None or len(self._units) != count:
+            self._units = [FutureUnit(self, position) for position in range(count)]
         return self._units
 
     @property
@@ -426,16 +425,27 @@ class Future(ABC, Generic[V]):
         return self._descriptor.default_output
 
     def unit(self, position: int, output: str | None = None) -> "FutureUnit":
-        """Handle on one unit's selected output.
+        """Handle on one unit.
 
-        Creating the handle makes no request; ``None`` selects the default
-        output.
+        Creating the handle makes no request.
+
+        .. deprecated:: 0.22.0
+            ``output``; pass ``output=`` to `FutureUnit.get` or `FutureUnit.wait`.
         """
+        if output is not None:
+            _deprecation.warn_deprecated(
+                "Future.unit(output=)",
+                "the output= argument of FutureUnit.get or FutureUnit.wait",
+                since="0.22.0",
+                removed_in="0.23.0",
+            )
         self._require_outputs()
-        return FutureUnit(self, position, output)
+        handle = FutureUnit(self, position)
+        handle._output = output
+        return handle
 
     def _positions(self) -> list[int]:
-        return list(dict.fromkeys(sorted(unit.position for unit in self.units)))
+        return [unit.position for unit in self.units]
 
     def _output_name(self, output: str | None) -> str:
         self._require_outputs()
@@ -602,6 +612,25 @@ class Future(ABC, Generic[V]):
         return cast(V, list(generator))
 
     def get(self, verbose: bool = False, **kwargs) -> V:
+        """Read results using the stored job status.
+
+        A stored failure status raises ``JobFailedException``. This method
+        does not wait for a terminal status before invoking the reader; use
+        ``refresh`` or a wait method to update status. Reader-specific options
+        may follow outputs. Result retrieval can also raise an API error.
+
+        Parameters
+        ----------
+        verbose : bool, optional
+            Enable verbose retrieval when supported.
+        **kwargs
+            Arguments passed to the result reader.
+
+        Returns
+        -------
+        V
+            Results from the job's reader.
+        """
         if self.status == JobStatus.FAILURE:
             raise JobFailedException(
                 job_id=self.job_id, failure_message=self.job.failure_message
@@ -763,11 +792,11 @@ class Future(ABC, Generic[V]):
 
         Raises
         ------
-        TimeoutException
-            If polling exceeds the timeout.
         JobFailedException
             If the job was canceled and is a result future or stores outputs.
             A failed job raises on the read.
+        TimeoutException
+            If polling exceeds the timeout.
 
         Notes
         -----
@@ -1191,18 +1220,28 @@ class InvalidFutureError(Exception):
         super().__init__(self.message)
 
 
+@dataclass(frozen=True)
+class _UnitSnapshot:
+    status: JobStatus
+    error: dict[str, Any] | None = None
+
+
+_SUCCEEDED = _UnitSnapshot(JobStatus.SUCCESS)
+
+
 class FutureUnit(Generic[V]):
-    """One ``(job, position, output)`` of a job that stores its outputs by position.
+    """One position of a job that stores its outputs by position.
 
-    A unit finishes on its own: its output is readable as soon as it is stored,
-    whether or not its job's other units are done. ``job_id`` and ``position``
-    need no request, nor does a named ``output``; the default output is resolved
-    on first access.
+    A unit finishes on its own: its outputs are readable as soon as they are
+    stored, whether or not the job's other units are done. Creating a handle
+    makes no request.
 
-    ``unit_id``, ``status`` and ``error`` are a snapshot: the record a listing
-    returned, or one read of this position on first access. `refresh` reads the
-    record again; reading the snapshot makes no request. A unit reports its
-    ``status`` as a `JobStatus`.
+    ``status``, ``error`` and `done` read a snapshot that the last read of this
+    position left: `get`, each poll of `wait`, or `refresh`, which reads the
+    job's default output. A read that succeeds leaves ``SUCCESS``.
+
+    .. deprecated:: 0.22.0
+        ``output``; pass ``output=`` to `get` or `wait`.
     """
 
     def __init__(
@@ -1211,17 +1250,21 @@ class FutureUnit(Generic[V]):
         position: int,
         output: str | None = None,
     ) -> None:
+        if output is not None:
+            _deprecation.warn_deprecated(
+                "FutureUnit(output=)",
+                "the output= argument of FutureUnit.get or FutureUnit.wait",
+                since="0.22.0",
+                removed_in="0.23.0",
+            )
         self._future = future
         self._position = position
         self._output = output
-        self._record: _UnitRecord | None = None
+        self._snapshot_value: _UnitSnapshot | None = None
 
     def __repr__(self) -> str:
-        output = "<default>" if self._output is None else self._output
-        return (
-            f"FutureUnit(job_id={self.job_id!r}, position={self._position}, "
-            f"output={output!r})"
-        )
+        output = "" if self._output is None else f", output={self._output!r}"
+        return f"FutureUnit(job_id={self.job_id!r}, position={self._position}{output})"
 
     @property
     def job_id(self) -> str:
@@ -1235,134 +1278,193 @@ class FutureUnit(Generic[V]):
 
     @property
     def output(self) -> str:
-        """Name of the output selected for this unit."""
-        if self._output is None:
-            self._output = self._future._output_name(None)
-        return self._output
+        """Name of the output this handle reads by default.
+
+        .. deprecated:: 0.22.0
+            Pass ``output=`` to `get` or `wait`.
+        """
+        _deprecation.warn_deprecated(
+            "FutureUnit.output",
+            "the output= argument of FutureUnit.get or FutureUnit.wait",
+            since="0.22.0",
+            removed_in="0.23.0",
+        )
+        return self._output_name(None)
 
     @property
     def unit_id(self) -> str:
-        """The immutable authored identity of this submitted unit."""
-        return self._snapshot().unit_id
+        """Identifier of this unit's work.
+
+        .. deprecated:: 0.22.0
+            Identify a unit by ``job_id`` and ``position``.
+        """
+        _deprecation.warn_deprecated(
+            "FutureUnit.unit_id",
+            "job_id and position",
+            since="0.22.0",
+            removed_in="0.23.0",
+        )
+        return _api.get_unit(self._future.session, self.job_id, self._position).unit_id
 
     @property
     def status(self) -> JobStatus:
-        """The unit's status in the snapshot."""
+        """This unit's status, from the snapshot; reads once if there is none.
+
+        Raises
+        ------
+        HTTPError
+            404 if the position has no result: past a legacy fit's final
+            unit count, or a result the server no longer has.
+        """
         return self._snapshot().status
 
     @property
     def error(self) -> dict[str, Any] | None:
-        """The unit's error in the snapshot, or None."""
+        """This unit's error once it failed, from the snapshot."""
         return self._snapshot().error
 
-    def _snapshot(self) -> _UnitRecord:
-        if self._record is None:
-            self.refresh()
-        assert self._record is not None
-        return self._record
-
-    def refresh(self) -> None:
-        """Read this position's record again."""
-        self._record = _api.get_unit(self._future.session, self.job_id, self._position)
-
     def done(self) -> bool:
-        """Whether the unit has finished, as the snapshot reports it.
-
-        Returns
-        -------
-        bool
-            True for a unit that succeeded, failed or was canceled.
-        """
+        """Whether this unit finished, from the snapshot."""
         return self.status.done()
 
-    def _raise_if_unsuccessful(self) -> None:
-        """Raise `JobFailedException` when the snapshot is failed or canceled."""
-        record = self._record
-        if record is None:
+    def refresh(self) -> None:
+        """Read this unit's status again through the job's default output."""
+        try:
+            _api.job_output_get(
+                self._future.session,
+                self.job_id,
+                self._future._output_name(None),
+                self._position,
+            )
+        except JobOutputsNotReady as refused:
+            self._snapshot_value = _UnitSnapshot(
+                _unit_status(refused.status), refused.error
+            )
             return
-        if record.status is JobStatus.FAILURE:
-            message = (record.error or {}).get("message")
+        self._snapshot_value = _SUCCEEDED
+
+    def _snapshot(self) -> _UnitSnapshot:
+        if self._snapshot_value is None:
+            self.refresh()
+        assert self._snapshot_value is not None
+        return self._snapshot_value
+
+    def _output_name(self, output: str | None) -> str:
+        return self._future._output_name(output if output is not None else self._output)
+
+    def _raise_if_unsuccessful(self) -> None:
+        snapshot = self._snapshot_value
+        if snapshot is None:
+            return
+        if snapshot.status is JobStatus.FAILURE:
+            message = (snapshot.error or {}).get("message")
             raise JobFailedException(
                 self.job_id,
                 f"unit {self._position} failed: {message}"
                 if message
                 else f"unit {self._position} failed",
             )
-        if record.status is JobStatus.CANCELED:
+        if snapshot.status is JobStatus.CANCELED:
             raise JobFailedException(self.job_id, f"unit {self._position} was canceled")
 
-    def get(self) -> V:
-        """Fetch and decode this unit's selected output.
+    @overload
+    def get(self, output: None = None) -> V: ...
 
-        If the output is missing or not ready, refresh the unit record.
+    @overload
+    def get(self, output: str | None = None) -> Any: ...
+
+    def get(self, output: str | None = None) -> Any:
+        """Read this unit's output.
+
+        Parameters
+        ----------
+        output : str, optional
+            A final output of the job's method; the default output when
+            ``None``. An emitted output is read by its flat item index, not
+            by unit position.
 
         Raises
         ------
-        JobFailedException
-            If the snapshot or refresh reports that the unit failed or was
-            canceled.
         JobOutputsNotReady
-            If the refresh reports an unfinished unit. If the output read
-            raises this error and the refresh reports success or fails,
-            the original error is raised.
-        HTTPError
-            If the read fails otherwise, such as a missing output of a unit
-            that succeeded.
+            If the unit has not finished.
+        JobFailedException
+            If the unit failed or was canceled.
         """
-        self._raise_if_unsuccessful()
         try:
-            return self._future.get_item(self._position, output=self.output)
-        except (HTTPError, JobOutputsNotReady) as error:
-            if isinstance(error, HTTPError) and error.status_code != 404:
-                raise
-            try:
-                self.refresh()
-            except Exception as refresh_error:
-                raise error from refresh_error
+            value = self._future.get_item(
+                self._position, output=self._output_name(output)
+            )
+        except JobOutputsNotReady as refused:
+            self._snapshot_value = _UnitSnapshot(
+                _unit_status(refused.status), refused.error
+            )
             self._raise_if_unsuccessful()
-            status = self.status
-            if status is not JobStatus.SUCCESS:
-                raise JobOutputsNotReady(
-                    f"unit {self._position} of job {self.job_id} is {status.value}"
-                ) from error
             raise
+        self._snapshot_value = _SUCCEEDED
+        return value
+
+    @overload
+    def wait(
+        self,
+        interval: float = ...,
+        timeout: int | None = ...,
+        verbose: bool = ...,
+        *,
+        output: None = None,
+    ) -> V: ...
+
+    @overload
+    def wait(
+        self,
+        interval: float = ...,
+        timeout: int | None = ...,
+        verbose: bool = ...,
+        *,
+        output: str | None = None,
+    ) -> Any: ...
 
     def wait(
         self,
         interval: float = config.POLLING_INTERVAL,
         timeout: int | None = None,
         verbose: bool = False,
-    ) -> V:
-        """Block until this unit is done, then return its output.
+        *,
+        output: str | None = None,
+    ) -> Any:
+        """Wait for this unit to finish and read its output.
+
+        Each poll reads the output, so a unit retried after a failure is
+        followed.
 
         Parameters
         ----------
-        interval : float, optional
-            Time in seconds between reads. Defaults to `config.POLLING_INTERVAL`.
-        timeout : int | None, optional
-            Maximum time in seconds to wait. Defaults to None (unlimited).
-        verbose : bool, optional
-            If True, print the unit's status on each read. Defaults to False.
+        interval : float
+            Seconds between polls.
+        timeout : int, optional
+            Seconds to wait before raising; no limit when ``None``.
+        verbose : bool
+            Print the unit's status at each poll.
+        output : str, optional
+            As in `get`.
 
         Returns
         -------
         Any
-            The unit's decoded output.
+            The output's value.
 
         Raises
         ------
-        TimeoutException
-            If the unit is unfinished after ``timeout`` seconds.
         JobFailedException
             If the unit failed or was canceled.
+        TimeoutException
+            If ``timeout`` passed first.
         """
         deadline = None if timeout is None else time.time() + timeout
         while True:
-            self.refresh()
-            status = self.status
-            self._raise_if_unsuccessful()
-            if status is JobStatus.SUCCESS:
-                return self.get()
+            try:
+                return self.get(output)
+            except JobOutputsNotReady:
+                status = self.status
             if verbose:
                 print(f"Waiting on unit {self._position}: {status.value}")
             remaining = None if deadline is None else deadline - time.time()
@@ -1575,7 +1677,11 @@ class _ResultFuture(Future[list[_V]], Generic[_V]):
     def get(
         self, verbose: bool = False, output: str | None = None, **kwargs: Any
     ) -> Any:
-        """Read every position of the selected output."""
+        """Read the selected output in position order.
+
+        By default reads the task's primary output. Pass ``output`` to select
+        another name from ``outputs``; its decoded values may differ in type.
+        """
         return super().get(verbose=verbose, output=output, **kwargs)
 
     @overload
@@ -1668,8 +1774,22 @@ class _ResultFuture(Future[list[_V]], Generic[_V]):
     def unit(self, position: int, output: str | None = None) -> FutureUnit[Any]: ...
 
     def unit(self, position: int, output: str | None = None) -> FutureUnit[Any]:
-        """Handle on one unit's selected output."""
-        return super().unit(position, output=output)
+        """Handle on one unit.
+
+        .. deprecated:: 0.22.0
+            ``output``; pass ``output=`` to `FutureUnit.get` or `FutureUnit.wait`.
+        """
+        if output is not None:
+            _deprecation.warn_deprecated(
+                "Future.unit(output=)",
+                "the output= argument of FutureUnit.get or FutureUnit.wait",
+                since="0.22.0",
+                removed_in="0.23.0",
+            )
+        self._require_outputs()
+        handle = FutureUnit(self, position)
+        handle._output = output
+        return handle
 
     @overload
     def __getitem__(self, k: int) -> _V: ...

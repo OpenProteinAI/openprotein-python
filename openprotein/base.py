@@ -237,6 +237,11 @@ class APISession(requests.Session):
             raise_on_status=False,
         )
         self.mount(urljoin(backend, "v1/models/"), HTTPAdapter(max_retries=model_retry))
+        idempotent_post_retry = retry.new(allowed_methods=frozenset({"GET", "POST"}))
+        self.mount(
+            urljoin(backend, "v1/search/"),
+            HTTPAdapter(max_retries=idempotent_post_retry),
+        )
         sampling_retry = _NoReplayRetry(
             total=retry.total,
             backoff_factor=retry.backoff_factor,

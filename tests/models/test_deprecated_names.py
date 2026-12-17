@@ -47,7 +47,7 @@ def _message(
     removed_in: str = "0.19.0",
 ) -> str:
     return (
-        f"`{name}` is deprecated since {since} and will be removed in {removed_in}. "
+        f"`{name}` is deprecated since {since} and may be removed as early as {removed_in}. "
         f"Use {use}."
     )
 

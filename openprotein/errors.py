@@ -1,5 +1,9 @@
+from typing import Any
+
 from pydantic import BaseModel
 from requests import Response
+
+from openprotein import _deprecation
 
 __all__ = [
     "APIError",
@@ -12,7 +16,6 @@ __all__ = [
     "JobOutputsNotReady",
     "MissingParameterError",
     "NoJobError",
-    "NotPrepared",
     "RawAPIError",
     "TimeoutException",
 ]
@@ -62,10 +65,26 @@ class HTTPError(APIError):
 
 
 class JobOutputsNotReady(APIError):
-    """A job's named output is not complete yet."""
+    """A job's named output is not complete yet.
 
-    def __init__(self, message: str):
+    Attributes
+    ----------
+    status : str or None
+        The unit's status, when the server names it.
+    error : dict or None
+        The unit's error, once it failed.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status: str | None = None,
+        error: dict[str, Any] | None = None,
+    ):
         self.message = message
+        self.status = status
+        self.error = error
         Exception.__init__(self, message)
 
 
@@ -85,8 +104,13 @@ class InvalidJob(Exception):
         super().__init__(self.message)
 
 
-class NotPrepared(Exception):
-    """A job's units are not listed yet."""
+class _NotPrepared(Exception):
+    """A job's units are not listed yet.
+
+    .. deprecated:: 0.22.0
+        Nothing raises it. Wait for the job with `Future.wait` before reading
+        its units.
+    """
 
     def __init__(self, job_id: str):
         self.job_id = job_id
@@ -128,3 +152,15 @@ class DeprecationError(Exception):
     def __init__(self, message="This API is deprecated and no longer supported"):
         self.message = message
         super().__init__(self.message)
+
+
+def __getattr__(name: str) -> Any:
+    if name == "NotPrepared":
+        _deprecation.warn_deprecated(
+            "openprotein.errors.NotPrepared",
+            "`Future.wait` before reading a job's units",
+            since="0.22.0",
+            removed_in="0.23.0",
+        )
+        return _NotPrepared
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
