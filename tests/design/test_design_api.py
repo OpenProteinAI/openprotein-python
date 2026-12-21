@@ -186,3 +186,82 @@ def test_decode_design_results_stream_scorer_only_has_no_predictions():
     assert result.subscores.tolist() == [1.5]
     assert result.means.size == 0
     assert result.vars.size == 0
+
+
+def test_decode_design_results_stream_scorer_value_column():
+    """A scorer subcriterion's ':value' column is metadata, not a subscore."""
+    header = [
+        "step",
+        "sample_index",
+        "sequence",
+        "score1",
+        "score1:subscore1:score",
+        "score1:subscore1:value",
+    ]
+    rows = [header, ["0", "0", "AAAA", "1.5", "1.5", "-3.25"]]
+
+    (result,) = list(api.decode_design_results_stream(iter(rows)))
+    assert result.scores.tolist() == [1.5]
+    assert result.subscores.tolist() == [1.5]
+    assert result.means.size == 0
+    assert result.vars.size == 0
+
+
+def test_decode_design_results_stream_mixed_scorer_model_and_n_mutations():
+    """Scorer ':value' columns stay out of subscores, means and vars."""
+    header = [
+        "step",
+        "sample_index",
+        "sequence",
+        "score1",
+        "score2",
+        "score1:subscore1:score",
+        "score1:subscore2:score",
+        "score2:subscore1:score",
+        "score1:subscore1:value",
+        "score1:subscore2:y_mu",
+        "score1:subscore2:y_var",
+    ]
+    rows = [
+        header,
+        ["0", "0", "AAAA", "1.5", "2.5", "0.25", "0.75", "2.0", "-3.25", "0.5", "0.1"],
+    ]
+
+    (result,) = list(api.decode_design_results_stream(iter(rows)))
+    assert result.scores.tolist() == [1.5, 2.5]
+    assert result.subscores.tolist() == [0.25, 0.75, 2.0]
+    assert result.means.tolist() == [0.5]
+    assert result.vars.tolist() == [0.1]
+
+
+def test_decode_design_results_stream_ignores_unknown_metadata_columns():
+    header = [
+        "step",
+        "sample_index",
+        "sequence",
+        "score1",
+        "score1:subscore1:score",
+        "score1:subscore1:value",
+        "score1:subscore1:value_std",
+    ]
+    rows = [header, ["0", "0", "AAAA", "1.5", "1.5", "-3.25", "0.4"]]
+
+    (result,) = list(api.decode_design_results_stream(iter(rows)))
+    assert result.subscores.tolist() == [1.5]
+    assert result.means.size == 0
+    assert result.vars.size == 0
+
+
+def test_decode_design_result_accepts_block_start_indices():
+    row = ["0", "0", "AAAA", "1.5", "1.5", "0.5", "0.25"]
+
+    result = api.decode_design_result(row, 3, 4, 5)
+    assert result.scores.tolist() == [1.5]
+    assert result.subscores.tolist() == [1.5]
+    assert result.means.tolist() == [0.5]
+    assert result.vars.tolist() == [0.25]
+
+
+def test_decode_design_result_requires_indices():
+    with pytest.raises(ValueError, match="column indices"):
+        api.decode_design_result(["0", "0", "AAAA"])

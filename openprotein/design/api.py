@@ -277,14 +277,48 @@ def designer_get_design_results(
     return csv.parse_stream(response.iter_lines())
 
 
+def _column_indices(header: list[str]) -> dict[str, list[int]]:
+    """Group result column indices by the kind of value each column holds.
+
+    A subcriterion may contribute metadata columns beyond its score and
+    predictions, each named `score{i}:subscore{j}:{name}`, so a column's kind
+    is given by its name.
+    """
+    indices: dict[str, list[int]] = {
+        "scores": [],
+        "subscores": [],
+        "means": [],
+        "vars": [],
+    }
+    for i, col_name in enumerate(header):
+        if col_name.startswith("score") and ":" not in col_name:
+            indices["scores"].append(i)
+        elif col_name.endswith(":score"):
+            indices["subscores"].append(i)
+        elif col_name.endswith(":y_mu"):
+            indices["means"].append(i)
+        elif col_name.endswith(":y_var"):
+            indices["vars"].append(i)
+    return indices
+
+
 def decode_design_result(
     row: list[str],
-    score_start_index: int,
-    subscore_start_index: int,
-    pred_start_index: int,
+    score_start_index: int | None = None,
+    subscore_start_index: int | None = None,
+    pred_start_index: int | None = None,
+    *,
+    score_indices: list[int] | None = None,
+    subscore_indices: list[int] | None = None,
+    mean_indices: list[int] | None = None,
+    var_indices: list[int] | None = None,
 ) -> DesignResult:
     """
     Decode a row of design results into scores, subscores and predictions.
+
+    Pass either the column indices of each kind of value, as
+    `decode_design_results_stream` does, or the start indices of the contiguous
+    score, subscore and prediction blocks.
 
     Args:
         row: One row of design results, as yielded by `designer_get_design_results`.
@@ -294,25 +328,43 @@ def decode_design_result(
         pred_start_index: Index of the first prediction column, which also marks
             the end of the subscores. Predictions alternate mean and variance
             from this column onward.
+        score_indices: Indices of the score columns.
+        subscore_indices: Indices of the subscore columns.
+        mean_indices: Indices of the prediction mean columns.
+        var_indices: Indices of the prediction variance columns.
 
     Returns:
         The decoded row. `step` and `sample_index` are returned 1-based.
     """
-    scores = np.array(
-        [float(score) for score in row[score_start_index:subscore_start_index]]
-    )
-    subscores = np.array(
-        [float(subscore) for subscore in row[subscore_start_index:pred_start_index]]
-    )
-    preds = np.array([float(pred) for pred in row[pred_start_index:]])
+    if score_indices is not None:
+        scores = np.array([float(row[i]) for i in score_indices])
+        subscores = np.array([float(row[i]) for i in subscore_indices or []])
+        means = np.array([float(row[i]) for i in mean_indices or []])
+        vars = np.array([float(row[i]) for i in var_indices or []])
+    else:
+        if (
+            score_start_index is None
+            or subscore_start_index is None
+            or pred_start_index is None
+        ):
+            raise ValueError("Expected column indices or block start indices")
+        scores = np.array(
+            [float(score) for score in row[score_start_index:subscore_start_index]]
+        )
+        subscores = np.array(
+            [float(subscore) for subscore in row[subscore_start_index:pred_start_index]]
+        )
+        preds = np.array([float(pred) for pred in row[pred_start_index:]])
+        means = preds[::2]
+        vars = preds[1::2]
     result = DesignResult(
         step=int(row[0]) + 1,
         sample_index=int(row[1]) + 1,
         sequence=row[2],
         scores=scores,
         subscores=subscores,
-        means=preds[::2],
-        vars=preds[1::2],
+        means=means,
+        vars=vars,
     )
     return result
 
@@ -352,24 +404,12 @@ def decode_design_results_stream(
             raise ValueError(
                 "Expected first row in data to be header of 'step','sample_index',..."
             )
-    score_start_index = subscore_start_index = pred_start_index = len(header)
-    # first start indices
-    for i, col_name in enumerate(header):
-        if col_name.startswith("score"):
-            score_start_index = i
-            break
-    for i, col_name in enumerate(header[score_start_index:]):
-        if col_name.endswith("score"):
-            subscore_start_index = score_start_index + i
-            break
-    for i, col_name in enumerate(header[subscore_start_index:]):
-        if col_name.endswith("y_mu"):
-            pred_start_index = subscore_start_index + i
-            break
+    indices = _column_indices(header)
     for row in data:
         yield decode_design_result(
             row=row,
-            score_start_index=score_start_index,
-            subscore_start_index=subscore_start_index,
-            pred_start_index=pred_start_index,
+            score_indices=indices["scores"],
+            subscore_indices=indices["subscores"],
+            mean_indices=indices["means"],
+            var_indices=indices["vars"],
         )
