@@ -9,6 +9,7 @@ from .schemas import (
     Criterion,
     ModelCriterion,
     DesignConstraint,
+    ScorerCriterion,
     Subcriterion,
     n_mutations,
 )
@@ -22,6 +23,7 @@ __all__ = [
     "DesignConstraint",
     "DesignFuture",
     "ModelCriterion",
+    "ScorerCriterion",
     "Subcriterion",
     "n_mutations",
 ]

@@ -5,9 +5,12 @@ import pytest
 from openprotein.design.schemas import (
     Criteria,
     Criterion,
+    CriterionType,
+    DesignAlgorithm,
     DesignConstraint,
     ModelCriterion,
     NMutationCriterion,
+    ScorerCriterion,
     n_mutations,
 )
 
@@ -44,12 +47,135 @@ def test_criterion_and_operator():
     assert len(combined.root) == 2
 
 
-def test_criterion_and_rejects_mixed_types():
+def test_criterion_and_mixes_types_in_one_group():
     mc = ModelCriterion(model_id="m1", measurement_name="p1") > 1
-    nmc = n_mutations()
+    sc = (
+        ScorerCriterion(
+            model_id="poet-2",
+            method_path="batch/loglikelihood",
+            output_name="loglikelihood",
+        )
+        > 0.0
+    )
 
-    with pytest.raises(ValueError, match="Cannot AND model and n_mutations"):
-        mc & nmc
+    combined = sc & mc & n_mutations()
+    assert isinstance(combined, Criterion)
+    assert [c.criterion_type for c in combined.root] == [
+        CriterionType.scorer,
+        CriterionType.model,
+        CriterionType.n_mutations,
+    ]
+
+
+def test_criterion_and_criterion_mixes_types():
+    mc = ModelCriterion(model_id="m1", measurement_name="p1") > 1
+    sc = (
+        ScorerCriterion(
+            model_id="proteinmpnn",
+            method_path="batch/loglikelihood",
+            output_name="loglikelihood",
+        )
+        < 2.0
+    )
+
+    combined = (mc & n_mutations()) & Criterion([sc])
+    assert len(combined.root) == 3
+
+
+def test_scorer_criterion_operators():
+    sc = ScorerCriterion(
+        model_id="poet-2",
+        method_path="batch/loglikelihood",
+        output_name="loglikelihood",
+    )
+    assert sc.criterion_type == CriterionType.scorer
+
+    sc = sc * 2.0
+    assert sc.criterion is not None and sc.criterion.weight == 2.0
+    sc = 3.0 * sc
+    assert sc.criterion.weight == 3.0
+
+    sc_lt = sc < 5.0
+    assert sc_lt.criterion.target == 5.0
+    assert sc_lt.criterion.direction == ModelCriterion.Criterion.DirectionEnum.lt
+
+    sc_gt = sc > 10.0
+    assert sc_gt.criterion.target == 10.0
+    assert sc_gt.criterion.direction == ModelCriterion.Criterion.DirectionEnum.gt
+
+    sc_eq = sc == 15.0
+    assert sc_eq.criterion.target == 15.0
+    assert sc_eq.criterion.direction == ModelCriterion.Criterion.DirectionEnum.eq
+
+
+def test_scorer_criterion_serializes_like_model_criterion():
+    sc = (
+        ScorerCriterion(
+            model_id="poet-2",
+            method_path="batch/loglikelihood",
+            output_name="loglikelihood",
+            method_args={"prompt_id": "p1"},
+        )
+        > 0.5
+    ) * 2.0
+
+    assert sc.model_dump() == {
+        "criterion_type": CriterionType.scorer,
+        "model_id": "poet-2",
+        "method_path": "batch/loglikelihood",
+        "output_name": "loglikelihood",
+        "criterion": {
+            "weight": 2.0,
+            "direction": ModelCriterion.Criterion.DirectionEnum.gt,
+            "target": 0.5,
+        },
+        "method_args": {"prompt_id": "p1"},
+    }
+
+
+def test_scorer_criterion_requires_direction_and_target():
+    sc = ScorerCriterion(
+        model_id="poet-2",
+        method_path="batch/loglikelihood",
+        output_name="loglikelihood",
+    )
+    with pytest.raises(ValueError, match="direction and target"):
+        sc.model_dump()
+
+
+def test_criterion_parses_scorer_subcriterion():
+    payload = [
+        {
+            "criterion_type": "scorer",
+            "model_id": "poet-2",
+            "method_path": "batch/loglikelihood",
+            "output_name": "loglikelihood",
+            "criterion": {"weight": 1.0, "direction": ">", "target": 0.0},
+            "method_args": {},
+        }
+    ]
+    criterion = Criterion.model_validate(payload)
+    assert isinstance(criterion.root[0], ScorerCriterion)
+
+
+def test_scorer_criterion_or_builds_criteria():
+    sc = (
+        ScorerCriterion(
+            model_id="poet-2",
+            method_path="batch/loglikelihood",
+            output_name="loglikelihood",
+        )
+        > 0.0
+    )
+    mc = ModelCriterion(model_id="m1", measurement_name="p1") > 1
+
+    combined = sc | mc
+    assert isinstance(combined, Criteria)
+    assert len(combined.root) == 2
+
+
+def test_design_algorithm_has_mcmc():
+    assert DesignAlgorithm.mcmc.value == "mcmc"
 
 
 def test_criteria_or_operator():
@@ -116,3 +242,39 @@ def test_design_constraint_multichain_rejects_chain_break():
         dc.allow(amino_acids="V", positions=3)
     with pytest.raises(ValueError):
         dc.allow(amino_acids=":", positions=1)
+
+
+def test_design_parses_mcmc_payload_without_assay():
+    from openprotein.design.schemas import Design
+
+    design = Design.model_validate(
+        {
+            "id": "design-123",
+            "status": "SUCCESS",
+            "progress_counter": 100,
+            "created_date": "2023-01-01T00:00:00",
+            "algorithm": "mcmc",
+            "num_rows": 10,
+            "num_steps": 10,
+            "criteria": [],
+            "allowed_tokens": None,
+            "pop_size": 64,
+            "initial_sequences": ["AAAA"],
+            "max_mutations": 3,
+            "temperature": 1.0,
+            "final_temperature": 0.1,
+            "proposals_per_step": 16,
+            "seed": 7,
+        }
+    )
+    assert design.assay_id is None
+    assert design.initial_sequences == ["AAAA"]
+    assert design.n_offsprings is None
+    assert design.crossover_prob is None
+    assert design.crossover_prob_pointwise is None
+    assert design.mutation_average_mutations_per_seq is None
+    assert design.max_mutations == 3
+    assert design.temperature == 1.0
+    assert design.final_temperature == 0.1
+    assert design.proposals_per_step == 16
+    assert design.seed == 7

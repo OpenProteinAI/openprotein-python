@@ -21,6 +21,7 @@ __all__ = [
     "DesignResult",
     "ModelCriterion",
     "NMutationCriterion",
+    "ScorerCriterion",
     "Subcriterion",
     "n_mutations",
 ]
@@ -34,11 +35,14 @@ class CriterionType(str, Enum):
     ----------
     model : str
         Criterion type for model-based criteria.
+    scorer : str
+        Criterion type for scorer-based criteria.
     n_mutations : str
         Criterion type for mutation count-based criteria.
     """
 
     model = "model"
+    scorer = "scorer"
     n_mutations = "n_mutations"
 
 
@@ -82,14 +86,7 @@ class Subcriterion(BaseModel):
             raise ValueError(
                 f"Expected to chain only with criterion or subcriterion, got {type(other)}"
             )
-        all_subcriteria = [self] + others
-        types = {sc.criterion_type for sc in all_subcriteria}
-        if len(types) > 1:
-            raise ValueError(
-                "Cannot AND model and n_mutations criteria in the same group. "
-                "Use | (OR) to put them in separate groups instead."
-            )
-        return Criterion(all_subcriteria)  # type: ignore - doesnt like Self
+        return Criterion([self] + others)  # type: ignore - doesnt like Self
 
     def __or__(self, other: "Subcriterion | Criterion | Any") -> "Criteria":
         """
@@ -282,6 +279,144 @@ class ModelCriterion(Subcriterion):
         return handler(self)
 
 
+class ScorerCriterion(Subcriterion):
+    """
+    Subcriterion for scorer-based criteria.
+
+    Attributes
+    ----------
+    criterion_type : CriterionType
+        The type of the criterion (always 'scorer').
+    model_id : str
+        The identifier of the model providing the scorer, e.g. 'poet-2'.
+    method_path : str
+        The scoring method path, e.g. 'batch/loglikelihood'.
+    output_name : str
+        The name of the scorer output to use, e.g. 'loglikelihood'.
+    criterion : ModelCriterion.Criterion or None
+        The criterion details.
+    method_args : dict
+        Extra arguments passed to the scoring method.
+    """
+
+    criterion_type: CriterionType = CriterionType.scorer
+    model_id: str
+    method_path: str
+    output_name: str
+    criterion: ModelCriterion.Criterion | None = None
+    method_args: dict[str, Any] = Field(default_factory=dict)
+
+    model_config = ConfigDict(protected_namespaces=())
+
+    def _ensure_criterion(self) -> ModelCriterion.Criterion:
+        if self.criterion is None:
+            self.criterion = ModelCriterion.Criterion()
+        return self.criterion
+
+    def __mul__(self, weight: float) -> "ScorerCriterion":
+        """
+        Set the weight of the criterion.
+
+        Parameters
+        ----------
+        weight : float
+            The weight to set.
+
+        Returns
+        -------
+        ScorerCriterion
+            The updated ScorerCriterion.
+        """
+        self._ensure_criterion().weight = weight
+        return self
+
+    def _set_target(
+        self, target: float, direction: "ModelCriterion.Criterion.DirectionEnum"
+    ) -> "ScorerCriterion":
+        criterion = self._ensure_criterion()
+        criterion.target = target
+        criterion.direction = direction
+        return self
+
+    def __lt__(self, other: float) -> "ScorerCriterion":
+        """
+        Set the criterion to less than a target value.
+
+        Parameters
+        ----------
+        other : float
+            The target value.
+
+        Returns
+        -------
+        ScorerCriterion
+            The updated ScorerCriterion.
+        """
+        return self._set_target(other, ModelCriterion.Criterion.DirectionEnum.lt)
+
+    def __gt__(self, other: float) -> "ScorerCriterion":
+        """
+        Set the criterion to greater than a target value.
+
+        Parameters
+        ----------
+        other : float
+            The target value.
+
+        Returns
+        -------
+        ScorerCriterion
+            The updated ScorerCriterion.
+        """
+        return self._set_target(other, ModelCriterion.Criterion.DirectionEnum.gt)
+
+    def __eq__(self, other: float) -> "ScorerCriterion":
+        """
+        Set the criterion to equal a target value.
+
+        Parameters
+        ----------
+        other : float
+            The target value.
+
+        Returns
+        -------
+        ScorerCriterion
+            The updated ScorerCriterion.
+        """
+        return self._set_target(other, ModelCriterion.Criterion.DirectionEnum.eq)
+
+    __rmul__ = __mul__
+
+    @model_serializer(mode="wrap")
+    def validate_criterion_before_serialize(self, handler):
+        """
+        Validate the criterion before serialization.
+
+        Parameters
+        ----------
+        handler : callable
+            The serialization handler.
+
+        Returns
+        -------
+        Any
+            The serialized object.
+
+        Raises
+        ------
+        ValueError
+            If direction or target is not set.
+        """
+        if (
+            self.criterion is None
+            or self.criterion.direction is None
+            or self.criterion.target is None
+        ):
+            raise ValueError("Expected direction and target to be set")
+        return handler(self)
+
+
 class NMutationCriterion(Subcriterion):
     """
     Subcriterion for mutation count-based criteria.
@@ -325,9 +460,8 @@ class Criterion(RootModel):
     """
     Class representing a logical AND of subcriteria.
 
-    Use ``&`` to combine subcriteria of the same type. Model and mutation
-    count subcriteria cannot be AND-ed in one group; use ``|`` for separate
-    groups.
+    Use ``&`` to combine subcriteria. Subcriteria of different types may be
+    combined in one group; use ``|`` for separate groups.
 
     Attributes
     ----------
@@ -335,7 +469,7 @@ class Criterion(RootModel):
         The list of subcriteria.
     """
 
-    root: list[ModelCriterion | NMutationCriterion | Subcriterion]
+    root: list[ModelCriterion | ScorerCriterion | NMutationCriterion | Subcriterion]
 
     def __and__(self, other: "Criterion | Subcriterion") -> "Criterion":
         """
@@ -358,14 +492,7 @@ class Criterion(RootModel):
         elif isinstance(other, Criterion):
             others = other.root
 
-        all_subcriteria = self.root + others
-        types = {sc.criterion_type for sc in all_subcriteria}
-        if len(types) > 1:
-            raise ValueError(
-                "Cannot AND model and n_mutations criteria in the same group. "
-                "Use | (OR) to put them in separate groups instead."
-            )
-        return Criterion(all_subcriteria)
+        return Criterion(self.root + others)
 
     def __or__(self, other: "Criterion | Subcriterion") -> "Criteria":
         """
@@ -564,9 +691,12 @@ class DesignAlgorithm(str, Enum):
     ----------
     genetic_algorithm : str
         Genetic algorithm.
+    mcmc : str
+        Markov chain Monte Carlo.
     """
 
     genetic_algorithm = "genetic-algorithm"
+    mcmc = "mcmc"
 
 
 class Design(BaseModel):
@@ -589,22 +719,34 @@ class Design(BaseModel):
         The number of rows.
     num_steps : int
         The number of steps.
-    assay_id : str
-        The assay identifier.
+    assay_id : str or None
+        The assay identifier, or None for assay-free designs.
+    initial_sequences : list of str or None
+        Sequences the design was seeded with.
     criteria : Criteria
         The design criteria.
     allowed_tokens : dict of str to list of str or None
         Allowed tokens for the design.
     pop_size : int
         Population size.
-    n_offsprings : int
+    n_offsprings : int or None
         Number of offsprings (GA parameter).
-    crossover_prob : float
+    crossover_prob : float or None
         Crossover probability (GA parameter).
-    crossover_prob_pointwise : float
+    crossover_prob_pointwise : float or None
         Pointwise crossover probability (GA parameter).
-    mutation_average_mutations_per_seq : int
+    mutation_average_mutations_per_seq : int or None
         Average number of mutations per sequence (GA parameter).
+    max_mutations : int or None
+        Maximum number of mutations from the starting sequence (MCMC parameter).
+    temperature : float or None
+        Sampling temperature (MCMC parameter).
+    final_temperature : float or None
+        Temperature at the final step, for annealing (MCMC parameter).
+    proposals_per_step : int or None
+        Number of proposals per step (MCMC parameter).
+    seed : int or None
+        Random seed (MCMC parameter).
     """
 
     id: str
@@ -614,14 +756,20 @@ class Design(BaseModel):
     algorithm: DesignAlgorithm
     num_rows: int
     num_steps: int
-    assay_id: str
+    assay_id: str | None = None
+    initial_sequences: list[str] | None = None
     criteria: Criteria
     allowed_tokens: dict[str, list[str]] | None
     pop_size: int
-    n_offsprings: int
-    crossover_prob: float
-    crossover_prob_pointwise: float
-    mutation_average_mutations_per_seq: int
+    n_offsprings: int | None = None
+    crossover_prob: float | None = None
+    crossover_prob_pointwise: float | None = None
+    mutation_average_mutations_per_seq: int | None = None
+    max_mutations: int | None = None
+    temperature: float | None = None
+    final_temperature: float | None = None
+    proposals_per_step: int | None = None
+    seed: int | None = None
 
     def is_done(self):
         """
