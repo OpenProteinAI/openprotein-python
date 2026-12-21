@@ -85,23 +85,23 @@ class DesignFuture(StreamingFuture, Future):
         return self._metadata.pop_size
 
     @property
-    def n_offsprings(self) -> int:
-        """Number of offsprings used in the design."""
+    def n_offsprings(self) -> int | None:
+        """Number of offsprings used in the design, for genetic algorithm designs."""
         return self._metadata.n_offsprings
 
     @property
-    def crossover_prob(self) -> float:
-        """Crossover probability used in the design."""
+    def crossover_prob(self) -> float | None:
+        """Crossover probability used in the design, for genetic algorithm designs."""
         return self._metadata.crossover_prob
 
     @property
-    def crossover_prob_pointwise(self) -> float:
-        """Crossover probability pointwise used in the design."""
+    def crossover_prob_pointwise(self) -> float | None:
+        """Crossover probability pointwise used in the design, for genetic algorithm designs."""
         return self._metadata.crossover_prob_pointwise
 
     @property
-    def mutation_average_mutations_per_seq(self) -> int:
-        """Average mutations per sequence used in the design."""
+    def mutation_average_mutations_per_seq(self) -> int | None:
+        """Average mutations per sequence used in the design, for genetic algorithm designs."""
         return self._metadata.mutation_average_mutations_per_seq
 
     @property
@@ -169,7 +169,14 @@ class DesignFuture(StreamingFuture, Future):
         -------
         AssayDataset
             Assay dataset used for design.
+
+        Raises
+        ------
+        ValueError
+            If the design was not made from an assay.
         """
+        if self._metadata.assay_id is None:
+            raise ValueError(f"Design {self.id} was not made from an assay")
         data_api = getattr(self.session, "data", None)
         assert isinstance(data_api, DataAPI)
         return data_api.Assay(id=self._metadata.assay_id)

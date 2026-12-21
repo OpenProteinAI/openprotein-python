@@ -25,6 +25,7 @@ __all__ = [
     "design_delete",
     "design_get",
     "designer_create_genetic_algorithm",
+    "designer_create_mcmc",
     "designer_get_design_results",
     "designs_list",
 ]
@@ -75,8 +76,8 @@ def design_get(session: APISession, design_id: str) -> Design:
 
 def designer_create_genetic_algorithm(
     session: APISession,
-    assay_id: str,
-    criteria: Criteria | Subcriterion | Criterion,
+    assay_id: str | None = None,
+    criteria: Criteria | Subcriterion | Criterion | None = None,
     num_steps: int = 25,
     pop_size: int = 1024,  # TODO - rename to library_size
     n_offsprings: int = 5120,
@@ -84,6 +85,7 @@ def designer_create_genetic_algorithm(
     crossover_prob_pointwise: float = 0.2,
     mutation_average_mutations_per_seq: int = 1,
     allowed_tokens: DesignConstraint | dict[int, list[str]] = {},
+    initial_sequences: list[str] | None = None,
 ) -> Job:
     """
     Create design using genetic algorithm.
@@ -92,8 +94,8 @@ def designer_create_genetic_algorithm(
     ----------
     session : APISession
         Session object for API communication.
-    assay_id : str
-        Assay ID to fit GP on.
+    assay_id : str | None, optional
+        Assay ID to fit GP on and to seed the design from.
     criteria: list[list[DesignCriterion]]
         List of list of design criteria, logically grouping by OR then AND.
     num_steps: int, optional
@@ -110,11 +112,22 @@ def designer_create_genetic_algorithm(
         The average number of mutations per sequence. Default is 1.
     allowed_tokens: DesignConstraint | dict[int, list[str]]
         A dict of positions and allows tokens (e.g. *{1:['G','L']})* ) designating how mutations may occur. Defaults to empty dict.
+    initial_sequences: list[str] | None, optional
+        Sequences to seed the design with, for designs without an assay.
 
     Returns
     -------
     DesignJob
+
+    Raises
+    ------
+    ValueError
+        If neither `assay_id` nor `initial_sequences` is given.
     """
+    if assay_id is None and initial_sequences is None:
+        raise ValueError("Expected one of assay_id or initial_sequences")
+    if criteria is None:
+        raise ValueError("Expected criteria")
     if isinstance(criteria, Subcriterion):
         criteria = Criteria([Criterion([criteria])])
     elif isinstance(criteria, Criterion):
@@ -126,7 +139,6 @@ def designer_create_genetic_algorithm(
     endpoint = _PATH_PREFIX + "/genetic-algorithm"
 
     body = {
-        "assay_id": assay_id,
         "criteria": criteria.model_dump(),
         "num_steps": num_steps,
         "pop_size": pop_size,
@@ -136,6 +148,95 @@ def designer_create_genetic_algorithm(
         "mutation_average_mutations_per_seq": mutation_average_mutations_per_seq,
         "allowed_tokens": allowed_tokens,
     }
+    if assay_id is not None:
+        body["assay_id"] = assay_id
+    if initial_sequences is not None:
+        body["initial_sequences"] = initial_sequences
+    response = session.post(endpoint, json=body)
+    return DesignJob.model_validate(response.json())
+
+
+def designer_create_mcmc(
+    session: APISession,
+    criteria: Criteria | Subcriterion | Criterion,
+    assay_id: str | None = None,
+    initial_sequences: list[str] | None = None,
+    num_steps: int = 10,
+    pop_size: int = 64,
+    max_mutations: int | None = 3,
+    temperature: float = 1.0,
+    final_temperature: float | None = None,
+    proposals_per_step: int = 16,
+    seed: int | None = None,
+    allowed_tokens: DesignConstraint | dict[int, list[str]] = {},
+) -> Job:
+    """
+    Create design using MCMC.
+
+    Parameters
+    ----------
+    session : APISession
+        Session object for API communication.
+    criteria: Criteria | Subcriterion | Criterion
+        Design criteria, logically grouping by OR then AND.
+    assay_id : str | None, optional
+        Assay ID to fit GP on and to seed the design from.
+    initial_sequences: list[str] | None, optional
+        Sequences to seed the design with, for designs without an assay.
+    num_steps: int, optional
+        The number of MCMC steps. Default is 10.
+    pop_size: int, optional
+        The number of chains sampled in parallel. Default is 64.
+    max_mutations: int | None, optional
+        The maximum number of mutations from the starting sequence. Default is 3.
+    temperature: float, optional
+        The sampling temperature. Default is 1.0.
+    final_temperature: float | None, optional
+        The temperature at the final step, annealed from `temperature`. Defaults to None, which holds the temperature constant.
+    proposals_per_step: int, optional
+        The number of proposals made at each step. Default is 16.
+    seed: int | None, optional
+        Seed for the random number generator. Defaults to None.
+    allowed_tokens: DesignConstraint | dict[int, list[str]]
+        A dict of positions and allows tokens (e.g. *{1:['G','L']})* ) designating how mutations may occur. Defaults to empty dict.
+
+    Returns
+    -------
+    DesignJob
+
+    Raises
+    ------
+    ValueError
+        If neither `assay_id` nor `initial_sequences` is given.
+    """
+    if assay_id is None and initial_sequences is None:
+        raise ValueError("Expected one of assay_id or initial_sequences")
+
+    if isinstance(criteria, Subcriterion):
+        criteria = Criteria([Criterion([criteria])])
+    elif isinstance(criteria, Criterion):
+        criteria = Criteria([criteria])
+
+    if isinstance(allowed_tokens, DesignConstraint):
+        allowed_tokens = allowed_tokens.as_dict()
+
+    endpoint = _PATH_PREFIX + "/mcmc"
+
+    body = {
+        "criteria": criteria.model_dump(),
+        "num_steps": num_steps,
+        "pop_size": pop_size,
+        "max_mutations": max_mutations,
+        "temperature": temperature,
+        "final_temperature": final_temperature,
+        "proposals_per_step": proposals_per_step,
+        "seed": seed,
+        "allowed_tokens": allowed_tokens,
+    }
+    if assay_id is not None:
+        body["assay_id"] = assay_id
+    if initial_sequences is not None:
+        body["initial_sequences"] = initial_sequences
     response = session.post(endpoint, json=body)
     return DesignJob.model_validate(response.json())
 

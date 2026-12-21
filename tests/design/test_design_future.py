@@ -64,3 +64,47 @@ def test_design_future_stream(mock_session, mock_design_metadata, mock_design_jo
             session=mock_session, design_id=future.id, step=1
         )
         mock_decode.assert_called_once()
+
+
+@pytest.fixture
+def mock_mcmc_metadata():
+    return Design(
+        id="design-456",
+        status=JobStatus.SUCCESS,
+        progress_counter=100,
+        created_date=datetime.now(),
+        algorithm=DesignAlgorithm.mcmc,
+        num_rows=10,
+        num_steps=10,
+        criteria=Criteria(root=[]),
+        allowed_tokens={},
+        pop_size=64,
+        initial_sequences=["AAAA"],
+        max_mutations=3,
+        temperature=1.0,
+        proposals_per_step=16,
+        seed=7,
+    )
+
+
+def test_design_future_mcmc_metadata(mock_session, mock_mcmc_metadata, mock_design_job):
+    mock_session.jobs = MagicMock(spec=JobsAPI)
+    mock_session.jobs.get_job.return_value = mock_design_job
+    future = DesignFuture(session=mock_session, metadata=mock_mcmc_metadata)
+
+    assert future.algorithm == DesignAlgorithm.mcmc
+    assert future.pop_size == 64
+    assert future.n_offsprings is None
+    assert future._metadata.assay_id is None
+    assert future._metadata.initial_sequences == ["AAAA"]
+
+
+def test_design_future_assay_free_has_no_assay(
+    mock_session, mock_mcmc_metadata, mock_design_job
+):
+    mock_session.jobs = MagicMock(spec=JobsAPI)
+    mock_session.jobs.get_job.return_value = mock_design_job
+    future = DesignFuture(session=mock_session, metadata=mock_mcmc_metadata)
+
+    with pytest.raises(ValueError, match="not made from an assay"):
+        future.get_assay()
